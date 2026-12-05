@@ -26,6 +26,23 @@ git clone 'https://github.com/leev/ngx_http_geoip2_module.git'
 git -C /tmp/ngx_http_geoip2_module -c advice.detachedHead=false checkout "$GEOIP2_COMMIT"
 [ "$(git -C /tmp/ngx_http_geoip2_module rev-parse HEAD)" = "$GEOIP2_COMMIT" ]
 mv /tmp/ngx_http_geoip2_module /tmp/openresty/ngx_http_geoip2_module
+
+# Brotli compression (upstream PR #39) and RTMP (live stream relay/multistream for NPM).
+# Built as dynamic modules, so nothing changes unless NPM loads them. Pinned like geoip2;
+# both were test-compiled, loaded and run against nginx 1.31.9 at these commits.
+BROTLI_COMMIT=53e0fb55f250f48fe80c0ddbf6c0f7103cdbaae1
+git clone 'https://github.com/google/ngx_brotli.git'
+git -C /tmp/ngx_brotli -c advice.detachedHead=false checkout "$BROTLI_COMMIT"
+[ "$(git -C /tmp/ngx_brotli rev-parse HEAD)" = "$BROTLI_COMMIT" ]
+# The brotli library itself, at the commit ngx_brotli records (built in, no runtime package needed)
+git -C /tmp/ngx_brotli submodule update --init --recursive
+mv /tmp/ngx_brotli /tmp/openresty/ngx_brotli
+
+RTMP_COMMIT=6c7719d0ba32e00b563ec70bd43dad11960fa9c4
+git clone 'https://github.com/arut/nginx-rtmp-module.git'
+git -C /tmp/nginx-rtmp-module -c advice.detachedHead=false checkout "$RTMP_COMMIT"
+[ "$(git -C /tmp/nginx-rtmp-module rev-parse HEAD)" = "$RTMP_COMMIT" ]
+mv /tmp/nginx-rtmp-module /tmp/openresty/nginx-rtmp-module
 cd /tmp/openresty
 
 make
@@ -83,7 +100,9 @@ cd "/tmp/openresty/openresty-${OPENRESTY_VERSION}"
 	--with-stream_ssl_module \
 	--with-stream_ssl_preread_module \
 	--with-http_v3_module \
-	--add-dynamic-module=/tmp/openresty/ngx_http_geoip2_module
+	--add-dynamic-module=/tmp/openresty/ngx_http_geoip2_module \
+	--add-dynamic-module=/tmp/openresty/ngx_brotli \
+	--add-dynamic-module=/tmp/openresty/nginx-rtmp-module
 
 make -j"$(nproc)"
 

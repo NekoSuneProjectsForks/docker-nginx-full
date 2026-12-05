@@ -71,6 +71,24 @@ jobs:
         if: matrix.arch == 'amd64'
         run: docker run --rm --entrypoint /opt/certbot/bin/pip "${DOCKER_IMAGE}:certbot-node-amd64" show certbot-dns-cloudflare
 
+      - name: Check the extra modules and Lua libraries load
+        if: matrix.arch == 'amd64'
+        run: |
+          docker run --rm --entrypoint /bin/bash "${DOCKER_IMAGE}:certbot-node-amd64" -c '
+            set -e
+            nginx -V 2>&1 | grep -q "with-nginx-1.31.10.patch"
+            printf "%s\n" \
+              "load_module /usr/lib/nginx/modules/ngx_http_geoip2_module.so;" \
+              "load_module /usr/lib/nginx/modules/ngx_http_brotli_filter_module.so;" \
+              "load_module /usr/lib/nginx/modules/ngx_rtmp_module.so;" \
+              "events {}" \
+              "rtmp { server { listen 1935; application live { live on; } } }" \
+              "http { brotli on; lua_shared_dict crowdsec_cache 1m; init_by_lua_block { require(\"cjson\"); require(\"resty.http\"); require(\"crowdsec\") } server { listen 8080; } }" \
+              > /tmp/t.conf
+            cat /tmp/t.conf
+            nginx -t -c /tmp/t.conf
+          '
+
       - name: Trivy scan
         if: matrix.arch == 'amd64'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
