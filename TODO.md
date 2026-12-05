@@ -21,13 +21,13 @@ What's in the image now (from `docker/scripts/build-openresty.sh`):
 Upstream builds with Jenkins (`.jenkins/Jenkinsfile`) and pushes to Docker Hub
 `nginxproxymanager/nginx-full`. We need our own build.
 
-- [ ] GitHub Actions workflow running `docker buildx bake` (`docker/docker-bake.hcl`) for amd64 + arm64
-- [ ] Push to `ghcr.io/nekosuneprojectsforks/nginx-full` (set `DOCKER_IMAGE` with `--set`/`--var`)
-- [ ] Only build the targets NPM needs (`base`, `certbot`, `certbot-node`) to save time; acmesh ones optional
+- [x] GitHub Actions workflow running `docker buildx bake` (`docker/docker-bake.hcl`) for amd64 + arm64
+- [x] Push to `ghcr.io/nekosuneprojectsforks/nginx-full` (set `DOCKER_IMAGE` with `--set`/`--var`)
+- [x] Only build the targets NPM needs (`base`, `certbot`, `certbot-node`) to save time; acmesh ones optional
 - [ ] Run `scripts/ci/test.sh` against the built image
-- [ ] Use the GHA cache. The Lua + OpenResty build under QEMU on arm64 is slow; consider the native `ubuntu-24.04-arm` runner
-- [ ] Weekly scheduled rebuild for Debian security updates (Jenkins does it nightly)
-- [ ] PRs: build only, no push
+- [x] Use the GHA cache. The Lua + OpenResty build under QEMU on arm64 is slow; consider the native `ubuntu-24.04-arm` runner
+- [x] Weekly scheduled rebuild for Debian security updates (Jenkins does it nightly)
+- [x] PRs: build only, no push
 - [ ] Make the GHCR package public
 
 ## 2. Point NPM at this image
@@ -89,7 +89,7 @@ What the NPM fork's "DDoS and exploit protection" section needs from this image.
 - [ ] Watch image size; ModSecurity + CRS add a lot. Maybe a separate `certbot-node-waf` tag
 
 ### Hardening the image itself
-- [ ] Trivy scan in the GitHub Actions build; fail on critical CVEs, weekly scheduled rescan
+- [x] Trivy scan in the GitHub Actions build; fail on critical CVEs, weekly scheduled rescan
 - [ ] Sign images with cosign, publish SBOM + provenance
 - [ ] Verify checksums/signatures of everything downloaded during the build (OpenResty tarball, Lua, LuaRocks, rustup, get-pip, NodeSource script)
 - [ ] Remove build tools from final images where possible (`gcc`, `make`, `git` are left in `certbot-node`)
