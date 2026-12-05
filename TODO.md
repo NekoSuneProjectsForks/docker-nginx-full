@@ -61,7 +61,7 @@ The NPM Dockerfile already has `ARG BASE_IMAGE=nginxproxymanager/nginx-full:cert
 
 NPM installs DNS plugins with pip at runtime the first time you pick a provider. If that install fails (network, pip, Python version), the cert and every renewal fail.
 
-- [ ] Pre-install `certbot-dns-cloudflare` in `Dockerfile.certbot` so Cloudflare never needs a runtime pip install
+- [x] Pre-install `certbot-dns-cloudflare` in `Dockerfile.certbot` so Cloudflare never needs a runtime pip install (pinned to certbot's version, the one NPM requests)
 - [ ] Maybe pre-install other common ones you use
 - [ ] Pin `certbot` and `cryptography` versions so a new release can't break renewals overnight
 - [ ] Add a test that runs `certbot plugins` and checks `dns-cloudflare` is listed

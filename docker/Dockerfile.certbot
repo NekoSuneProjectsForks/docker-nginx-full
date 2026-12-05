@@ -36,6 +36,13 @@ RUN pip install --no-cache-dir --upgrade 'pyopenssl' \
 	&& pip install --no-cache-dir 'cffi' 'certbot' 'cryptography' \
 	&& pip install 'tldextract' 'zope' 'pip-system-certs'
 
+# Pre-install the Cloudflare DNS plugin at exactly certbot's version (the version NPM asks for),
+# so Cloudflare certificates and renewals don't depend on a pip download at runtime
+RUN CERTBOT_VERSION="$(pip show certbot | awk '/^Version:/ {print $2}')" \
+	&& test -n "$CERTBOT_VERSION" \
+	&& pip install --no-cache-dir "certbot-dns-cloudflare==${CERTBOT_VERSION}" "acme==${CERTBOT_VERSION}" \
+	&& certbot plugins --text 2>/dev/null | grep -q 'dns-cloudflare'
+
 #############
 # Final Image
 #############
