@@ -32,9 +32,10 @@ ENV PATH="/opt/certbot/bin:$PATH"
 
 RUN curl -L 'https://bootstrap.pypa.io/get-pip.py' | python3
 
-RUN pip install --no-cache-dir --upgrade 'pyopenssl' \
-	&& pip install --no-cache-dir 'cffi' 'certbot' 'cryptography' \
-	&& pip install 'tldextract' 'zope' 'pip-system-certs'
+COPY ./docker/certbot-constraints.txt /tmp/certbot-constraints.txt
+RUN pip install --no-cache-dir -c /tmp/certbot-constraints.txt 'pyopenssl' \
+	&& pip install --no-cache-dir -c /tmp/certbot-constraints.txt 'cffi' 'certbot' 'cryptography' \
+	&& pip install --no-cache-dir -c /tmp/certbot-constraints.txt 'tldextract' 'zope' 'pip-system-certs'
 
 # Pre-install the Cloudflare DNS plugin at exactly certbot's version (the version NPM asks for),
 # so Cloudflare certificates and renewals don't depend on a pip download at runtime
