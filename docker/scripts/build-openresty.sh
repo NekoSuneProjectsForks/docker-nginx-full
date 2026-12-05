@@ -18,15 +18,32 @@ wget "https://github.com/openresty/openresty/archive/refs/tags/v${OPENRESTY_VERS
 
 tar -xzf "openresty-${OPENRESTY_VERSION}.tar.gz"
 mv "/tmp/openresty-${OPENRESTY_VERSION}" /tmp/openresty
+# Pinned, so a new push to that repo can't change what gets compiled into nginx.
+# To update: review the module's changes, then replace the hash. The build fails
+# if this commit can't be checked out. (Upstream PR #46)
+GEOIP2_COMMIT=445df24ef3781e488cee3dfe8a1e111997fc1dfe
 git clone 'https://github.com/leev/ngx_http_geoip2_module.git'
+git -C /tmp/ngx_http_geoip2_module -c advice.detachedHead=false checkout "$GEOIP2_COMMIT"
+[ "$(git -C /tmp/ngx_http_geoip2_module rev-parse HEAD)" = "$GEOIP2_COMMIT" ]
 mv /tmp/ngx_http_geoip2_module /tmp/openresty/ngx_http_geoip2_module
 cd /tmp/openresty
 
 make
 
+# Bring the nginx 1.31.9 bundled in OpenResty 1.31.9.1 up to nginx 1.31.10's source
+# (CVE-2026-132779 and a CPU hog with SSL backends). The patch is the unmodified diff
+# between the nginx release tags (see its header); no OpenResty patch touches those files.
+# git apply allows no fuzz, so a mismatch fails the build. `nginx -V` shows the patch level.
+BUILD_ARGS=()
+if [ "${OPENRESTY_VERSION}" = "1.31.9.1" ]; then
+	git -C "/tmp/openresty/openresty-${OPENRESTY_VERSION}/bundle/nginx-1.31.9" apply /tmp/openresty-patches/nginx-1.31.10.patch
+	BUILD_ARGS=(--build=with-nginx-1.31.10.patch)
+fi
+
 cd "/tmp/openresty/openresty-${OPENRESTY_VERSION}"
 
 ./configure \
+	"${BUILD_ARGS[@]}" \
 	--prefix=/etc/nginx \
 	--sbin-path=/usr/sbin/nginx \
 	--modules-path=/usr/lib/nginx/modules \
