@@ -88,6 +88,14 @@ What the NPM fork's "DDoS and exploit protection" section needs from this image.
 - [ ] Keep the extra modules dynamic so the image still runs without them loaded
 - [ ] Watch image size; ModSecurity + CRS add a lot. Maybe a separate `certbot-node-waf` tag
 
+### Hardening the image itself
+- [ ] Trivy scan in the GitHub Actions build; fail on critical CVEs, weekly scheduled rescan
+- [ ] Sign images with cosign, publish SBOM + provenance
+- [ ] Verify checksums/signatures of everything downloaded during the build (OpenResty tarball, Lua, LuaRocks, rustup, get-pip, NodeSource script)
+- [ ] Remove build tools from final images where possible (`gcc`, `make`, `git` are left in `certbot-node`)
+- [ ] Optional ClamAV (`clamd`) in a separate `waf` tag for ModSecurity upload scanning, with `freshclam` updates
+- [ ] Make sure nginx worker processes don't run as root and the image works with `no-new-privileges` and a read-only root filesystem
+
 ## 8. Upstream open issues and PRs (checked 2026-12-05)
 
 From [NginxProxyManager/docker-nginx-full](https://github.com/NginxProxyManager/docker-nginx-full): all 12 open issues and all 13 open PRs.
