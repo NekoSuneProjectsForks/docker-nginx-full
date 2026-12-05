@@ -1,0 +1,75 @@
+# TODO
+
+Plan for the NekoSune fork of `docker-nginx-full`: the base image that
+[NekoSuneProjectsForks/nginx-proxy-manager](https://github.com/NekoSuneProjectsForks/nginx-proxy-manager)
+builds on (`nginx-full:certbot-node`). Anything that needs a new nginx module
+or OS package goes here, not in the NPM Dockerfile.
+
+What's in the image now (from `docker/scripts/build-openresty.sh`):
+- OpenResty 1.31.9.1 (nginx + Lua, `headers-more` included)
+- `--with-stream`, `stream_ssl`, `stream_ssl_preread`, `stream_realip`
+- `--with-http_v3_module` (HTTP/3 is already built in)
+- `auth_request`, `realip`, `sub`, `secure_link`, `stub_status`, `slice`, `mp4`, `flv`
+- GeoIP2 as a dynamic module (`ngx_http_geoip2_module`)
+- Lua 5.1.5, LuaRocks (`lua-cjson`, `lua-resty-openidc`)
+- Images: `latest` (base), `certbot`, `certbot-node`, `acmesh`, `acmesh-golang`, amd64 + arm64
+
+---
+
+## 1. Build on GitHub instead of Jenkins
+
+Upstream builds with Jenkins (`.jenkins/Jenkinsfile`) and pushes to Docker Hub
+`nginxproxymanager/nginx-full`. We need our own build.
+
+- [ ] GitHub Actions workflow running `docker buildx bake` (`docker/docker-bake.hcl`) for amd64 + arm64
+- [ ] Push to `ghcr.io/nekosuneprojectsforks/nginx-full` (set `DOCKER_IMAGE` with `--set`/`--var`)
+- [ ] Only build the targets NPM needs (`base`, `certbot`, `certbot-node`) to save time; acmesh ones optional
+- [ ] Run `scripts/ci/test.sh` against the built image
+- [ ] Use the GHA cache. The Lua + OpenResty build under QEMU on arm64 is slow; consider the native `ubuntu-24.04-arm` runner
+- [ ] Weekly scheduled rebuild for Debian security updates (Jenkins does it nightly)
+- [ ] PRs: build only, no push
+- [ ] Make the GHCR package public
+
+## 2. Point NPM at this image
+
+The NPM Dockerfile already has `ARG BASE_IMAGE=nginxproxymanager/nginx-full:certbot-node`.
+
+- [ ] In the NPM fork's `.github/workflows/docker-build.yml`, pass `BASE_IMAGE=ghcr.io/nekosuneprojectsforks/nginx-full:certbot-node`
+- [ ] Rebuild NPM when a new base image is pushed (`repository_dispatch` from here to the NPM repo)
+- [ ] Update labels and README (`org.label-schema.*` still point to upstream)
+
+## 3. RTMP module (for RTMP forwarding in NPM)
+
+- [ ] Add `nginx-rtmp-module` (or the maintained fork `sergey-dryabzhinsky/nginx-rtmp-module`) in `build-openresty.sh` with `--add-dynamic-module`, pinned to a tag or commit
+- [ ] Ship its `load_module` line in `/etc/nginx/modules/` so NPM's `include /etc/nginx/modules/*.conf` picks it up
+- [ ] Check it compiles with OpenResty 1.31 on both amd64 and arm64
+- [ ] Optional: `ffmpeg` in the final image for HLS transcoding / recordings (big; maybe a separate `certbot-node-rtmp` tag)
+- [ ] Test in `test/`: push a short stream with ffmpeg to `rtmp://127.0.0.1/live/test` and check it arrives
+- [ ] Add `stat.xsl` for the RTMP stats page
+
+## 4. More modules for missing NPM features
+
+- [ ] **Brotli** (`google/ngx_brotli`) for better compression
+- [ ] **GeoIP2 for streams.** Check the dynamic module also builds the `stream` part (needed for country blocking on port forwards)
+- [ ] **Load the GeoIP2 module** by default and document where to put the MaxMind `.mmdb` file
+- [ ] **`ngx_http_upstream_check`-style health checks** (or do health checks in Lua with `lua-resty-upstream-healthcheck`)
+- [ ] **Rate-limit/auth helpers in Lua:** add `lua-resty-http`, `lua-resty-jwt`, `lua-resty-cookie` to `install-openresty.sh`. These make the password-lock page in NPM simpler (check a signed cookie in Lua instead of a backend round trip)
+- [ ] **`ngx_http_proxy_connect_module`** only if forward-proxy mode is wanted (probably not)
+- [ ] **HTTP/3:** already built. Confirm `quic` listen works in the final image and that UDP 443 can be published
+
+## 5. Certbot / SSL (helps the Cloudflare renewal problem)
+
+NPM installs DNS plugins with pip at runtime the first time you pick a provider. If that install fails (network, pip, Python version), the cert and every renewal fail.
+
+- [ ] Pre-install `certbot-dns-cloudflare` in `Dockerfile.certbot` so Cloudflare never needs a runtime pip install
+- [ ] Maybe pre-install other common ones you use
+- [ ] Pin `certbot` and `cryptography` versions so a new release can't break renewals overnight
+- [ ] Add a test that runs `certbot plugins` and checks `dns-cloudflare` is listed
+
+## 6. Upkeep
+
+- [ ] Keep `OPENRESTY_VERSION`, `LUA_VERSION`, `LUAROCKS_VERSION` and `NODE_MAJOR` in one place (they're duplicated in `docker-bake.hcl` and the `Jenkinsfile`)
+- [ ] Pin the `ngx_http_geoip2_module` clone to a tag (it clones `master` now, so builds aren't reproducible)
+- [ ] Verify OpenResty download checksums
+- [ ] Merge upstream `master` regularly
+- [ ] Image size check: `build-essential` leftovers, `gcc`/`g++`/`make` kept in `certbot-node` (needed for native npm modules, but could be removed after `yarn install` in NPM)
