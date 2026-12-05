@@ -43,6 +43,14 @@ git clone 'https://github.com/arut/nginx-rtmp-module.git'
 git -C /tmp/nginx-rtmp-module -c advice.detachedHead=false checkout "$RTMP_COMMIT"
 [ "$(git -C /tmp/nginx-rtmp-module rev-parse HEAD)" = "$RTMP_COMMIT" ]
 mv /tmp/nginx-rtmp-module /tmp/openresty/nginx-rtmp-module
+
+# ModSecurity WAF connector (libmodsecurity3 comes from Debian). Pinned to the v1.0.4 commit,
+# which was test-compiled against nginx 1.31.9 and blocked SQLi/scanners/path traversal with CRS.
+MODSEC_NGINX_COMMIT=3f4b57df10ce43b1f1c722141f7621dc64838be8
+git clone 'https://github.com/owasp-modsecurity/ModSecurity-nginx.git'
+git -C /tmp/ModSecurity-nginx -c advice.detachedHead=false checkout "$MODSEC_NGINX_COMMIT"
+[ "$(git -C /tmp/ModSecurity-nginx rev-parse HEAD)" = "$MODSEC_NGINX_COMMIT" ]
+mv /tmp/ModSecurity-nginx /tmp/openresty/ModSecurity-nginx
 cd /tmp/openresty
 
 make
@@ -102,7 +110,8 @@ cd "/tmp/openresty/openresty-${OPENRESTY_VERSION}"
 	--with-http_v3_module \
 	--add-dynamic-module=/tmp/openresty/ngx_http_geoip2_module \
 	--add-dynamic-module=/tmp/openresty/ngx_brotli \
-	--add-dynamic-module=/tmp/openresty/nginx-rtmp-module
+	--add-dynamic-module=/tmp/openresty/nginx-rtmp-module \
+	--add-dynamic-module=/tmp/openresty/ModSecurity-nginx
 
 make -j"$(nproc)"
 

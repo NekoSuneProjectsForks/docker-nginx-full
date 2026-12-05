@@ -33,4 +33,16 @@ mkdir -p /etc/nginx/lualib
 cp -r /tmp/lua-cs-bouncer/lib/. /etc/nginx/lualib/
 rm -rf /tmp/lua-cs-bouncer
 
+# OWASP Core Rule Set for ModSecurity, pinned to the v4.31.0 commit. NPM turns ModSecurity on
+# per host by loading ngx_http_modsecurity_module and including /etc/nginx/modsec/main.conf.
+CRS_COMMIT=af4996c059bb1bdfc269f685b5c816d33027f242
+git clone --quiet https://github.com/coreruleset/coreruleset.git /tmp/crs
+git -C /tmp/crs -c advice.detachedHead=false checkout --quiet "$CRS_COMMIT"
+[ "$(git -C /tmp/crs rev-parse HEAD)" = "$CRS_COMMIT" ]
+mkdir -p /etc/nginx/modsec/crs
+cp -r /tmp/crs/rules /etc/nginx/modsec/crs/
+cp /tmp/crs/crs-setup.conf.example /etc/nginx/modsec/crs/crs-setup.conf
+cp /tmp/crs/LICENSE /etc/nginx/modsec/crs/LICENSE
+rm -rf /tmp/crs
+
 echo -e "${BLUE}❯ ${GREEN}OpenResty plugins install completed${RESET}"

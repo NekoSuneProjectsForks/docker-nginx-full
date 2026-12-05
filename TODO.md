@@ -40,7 +40,7 @@ The NPM Dockerfile already has `ARG BASE_IMAGE=nginxproxymanager/nginx-full:cert
 
 ## 3. RTMP module (for RTMP forwarding in NPM)
 
-- [ ] Add `nginx-rtmp-module` (or the maintained fork `sergey-dryabzhinsky/nginx-rtmp-module`) in `build-openresty.sh` with `--add-dynamic-module`, pinned to a tag or commit
+- [x] Add `nginx-rtmp-module` (or the maintained fork `sergey-dryabzhinsky/nginx-rtmp-module`) in `build-openresty.sh` with `--add-dynamic-module`, pinned to a tag or commit
 - [ ] Ship its `load_module` line in `/etc/nginx/modules/` so NPM's `include /etc/nginx/modules/*.conf` picks it up
 - [ ] Check it compiles with OpenResty 1.31 on both amd64 and arm64
 - [ ] Optional: `ffmpeg` in the final image for HLS transcoding / recordings (big; maybe a separate `certbot-node-rtmp` tag)
@@ -49,11 +49,11 @@ The NPM Dockerfile already has `ARG BASE_IMAGE=nginxproxymanager/nginx-full:cert
 
 ## 4. More modules for missing NPM features
 
-- [ ] **Brotli** (`google/ngx_brotli`) for better compression
+- [x] **Brotli** (`google/ngx_brotli`) for better compression
 - [ ] **GeoIP2 for streams.** Check the dynamic module also builds the `stream` part (needed for country blocking on port forwards)
 - [ ] **Load the GeoIP2 module** by default and document where to put the MaxMind `.mmdb` file
 - [ ] **`ngx_http_upstream_check`-style health checks** (or do health checks in Lua with `lua-resty-upstream-healthcheck`)
-- [ ] **Rate-limit/auth helpers in Lua:** add `lua-resty-http`, `lua-resty-jwt`, `lua-resty-cookie` to `install-openresty.sh`. These make the password-lock page in NPM simpler (check a signed cookie in Lua instead of a backend round trip)
+- [x] **Rate-limit/auth helpers in Lua:** add `lua-resty-http`, `lua-resty-jwt`, `lua-resty-cookie` to `install-openresty.sh`. These make the password-lock page in NPM simpler (check a signed cookie in Lua instead of a backend round trip)
 - [ ] **`ngx_http_proxy_connect_module`** only if forward-proxy mode is wanted (probably not)
 - [ ] **HTTP/3:** already built. Confirm `quic` listen works in the final image and that UDP 443 can be published
 
@@ -63,13 +63,13 @@ NPM installs DNS plugins with pip at runtime the first time you pick a provider.
 
 - [x] Pre-install `certbot-dns-cloudflare` in `Dockerfile.certbot` so Cloudflare never needs a runtime pip install (pinned to certbot's version, the one NPM requests)
 - [ ] Maybe pre-install other common ones you use
-- [ ] Pin `certbot` and `cryptography` versions so a new release can't break renewals overnight
+- [x] Pin `certbot` and `cryptography` versions so a new release can't break renewals overnight
 - [ ] Add a test that runs `certbot plugins` and checks `dns-cloudflare` is listed
 
 ## 6. Upkeep
 
 - [ ] Keep `OPENRESTY_VERSION`, `LUA_VERSION`, `LUAROCKS_VERSION` and `NODE_MAJOR` in one place (they're duplicated in `docker-bake.hcl` and the `Jenkinsfile`)
-- [ ] Pin the `ngx_http_geoip2_module` clone to a tag (it clones `master` now, so builds aren't reproducible)
+- [x] Pin the `ngx_http_geoip2_module` clone to a tag (it clones `master` now, so builds aren't reproducible)
 - [ ] Verify OpenResty download checksums
 - [ ] Merge upstream `master` regularly
 - [ ] Image size check: `build-essential` leftovers, `gcc`/`g++`/`make` kept in `certbot-node` (needed for native npm modules, but could be removed after `yarn install` in NPM)
@@ -79,9 +79,9 @@ NPM installs DNS plugins with pip at runtime the first time you pick a provider.
 What the NPM fork's "DDoS and exploit protection" section needs from this image.
 
 - [ ] Check what's already there: `limit_req`/`limit_conn` (core nginx), `lua-resty-limit-traffic` and `lua-resty-lrucache` (bundled with OpenResty), GeoIP2 (dynamic module). Confirm each loads in the final image
-- [ ] **ModSecurity v3** (`libmodsecurity3` + `ModSecurity-nginx` connector) as a dynamic module. Update upstream PR #3 to the current `build-openresty.sh`
-- [ ] **OWASP Core Rule Set** baked in at a pinned version under `/etc/nginx/modsec/crs`, with a weekly rebuild to pick up new rule releases
-- [ ] **CrowdSec nginx (Lua) bouncer**: update upstream PR #8 and fix the install script not running (issue #26). Bouncer is off unless an API key is set
+- [x] **ModSecurity v3** (`libmodsecurity3` + `ModSecurity-nginx` connector) as a dynamic module. Update upstream PR #3 to the current `build-openresty.sh`
+- [x] **OWASP Core Rule Set** baked in at a pinned version under `/etc/nginx/modsec/crs`, with a weekly rebuild to pick up new rule releases
+- [x] **CrowdSec nginx (Lua) bouncer**: update upstream PR #8 and fix the install script not running (issue #26). Bouncer is off unless an API key is set
 - [ ] Lua libraries for the challenge page and ban lists: `lua-resty-http`, `lua-resty-cookie`, `lua-resty-string` (HMAC for signed cookies), `lua-resty-jwt`
 - [ ] Optional `testcookie-nginx-module` as a lightweight non-Lua bot filter (only if the Lua challenge is too heavy)
 - [ ] Test in `test/`: hit a `limit_req` location fast and check for `429`; send a CRS test payload and check for `403`; check the Lua challenge returns a cookie
@@ -102,14 +102,14 @@ From [NginxProxyManager/docker-nginx-full](https://github.com/NginxProxyManager/
 Cherry-pick a PR with `git fetch upstream pull/<n>/head:pr-<n>`.
 
 ### Security first
-- [ ] PR #45 Apply nginx 1.31.9's full source diff instead of three picked patches. Related NPM issue #5963 (base image CVEs, 24 comments). Do this before anything else
-- [ ] PR #46 Pin the geoip2 module to a fixed commit (same as section 6)
-- [ ] Issue #24 Certbot `AttributeError: module 'lib' has no attribute 'X509_V_FLAG_CB_ISSUER_CHECK'` (pyOpenSSL/cryptography mismatch; same root as NPM pinned issue #5606). Pin compatible versions (section 5)
+- [x] (superseded: we build OpenResty 1.31.9.1 and patch it to nginx 1.31.10 ourselves) PR #45 Apply nginx 1.31.9's full source diff instead of three picked patches. Related NPM issue #5963 (base image CVEs, 24 comments). Do this before anything else
+- [x] PR #46 Pin the geoip2 module to a fixed commit (same as section 6)
+- [x] Issue #24 Certbot `AttributeError: module 'lib' has no attribute 'X509_V_FLAG_CB_ISSUER_CHECK'` (pyOpenSSL/cryptography mismatch; same root as NPM pinned issue #5606). Pin compatible versions (section 5)
 
 ### Modules people asked for
-- [ ] Brotli: issue #20, PRs #39 (add brotli support) and #21 (brotli as git submodule). Take #39 (same as section 4)
-- [ ] ModSecurity WAF: issue #17, PR #3 (from 2022, needs updating to the current build scripts)
-- [ ] CrowdSec bouncer: issue #26 (install script not run), PR #8 (bouncer 1.1.0)
+- [x] Brotli: issue #20, PRs #39 (add brotli support) and #21 (brotli as git submodule). Take #39 (same as section 4)
+- [x] ModSecurity WAF: issue #17, PR #3 (from 2022, needs updating to the current build scripts)
+- [x] CrowdSec bouncer: issue #26 (install script not run), PR #8 (bouncer 1.1.0)
 - [ ] `ngx_stream_log_module` / stream logging: issue #30
 - [ ] WebDAV `PROPFIND`: issue #11 (needs `nginx-dav-ext-module`)
 

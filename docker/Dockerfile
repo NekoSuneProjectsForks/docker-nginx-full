@@ -25,6 +25,7 @@ RUN apt-get update \
 	zlib1g-dev \
 	git \
 	libmaxminddb-dev \
+	libmodsecurity-dev \
 	dos2unix
 
 # Lua build
@@ -68,6 +69,7 @@ RUN apt-get update \
 	wget \
 	xz-utils \
 	libmaxminddb-dev \
+	libmodsecurity3t64 \
 	moreutils \
 	&& apt-get clean \
 	&& rm -rf /var/lib/apt/lists/* \
@@ -98,6 +100,9 @@ RUN apt-get update \
 	&& apt-get clean \
 	&& rm -rf /var/lib/apt/lists/* \
 	&& rm -rf /var/cache/* /var/log/* /tmp/* /var/lib/dpkg/status-old
+
+# ModSecurity base settings + the file NPM includes (the rule set itself is installed above)
+COPY ./docker/files/modsec/modsecurity.conf ./docker/files/modsec/main.conf ./docker/files/modsec/main-detect.conf /etc/nginx/modsec/
 
 LABEL org.label-schema.schema-version="1.0" \
 	org.label-schema.license="MIT" \
