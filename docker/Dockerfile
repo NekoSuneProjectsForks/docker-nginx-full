@@ -28,6 +28,7 @@ RUN apt-get update \
 	libmodsecurity-dev \
 	libxml2-dev \
 	libxslt1-dev \
+	libbrotli-dev \
 	dos2unix
 
 # Lua build
@@ -72,6 +73,7 @@ RUN apt-get update \
 	xz-utils \
 	libmaxminddb-dev \
 	libmodsecurity3t64 \
+	libbrotli1 \
 	moreutils \
 	&& apt-get clean \
 	&& rm -rf /var/lib/apt/lists/* \

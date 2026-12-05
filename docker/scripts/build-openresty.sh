@@ -34,7 +34,9 @@ BROTLI_COMMIT=53e0fb55f250f48fe80c0ddbf6c0f7103cdbaae1
 git clone 'https://github.com/google/ngx_brotli.git'
 git -C /tmp/ngx_brotli -c advice.detachedHead=false checkout "$BROTLI_COMMIT"
 [ "$(git -C /tmp/ngx_brotli rev-parse HEAD)" = "$BROTLI_COMMIT" ]
-# The brotli library itself, at the commit ngx_brotli records (built in, no runtime package needed)
+# ngx_brotli needs the headers from its deps/brotli submodule (at the commit it records), but
+# links the brotli library from Debian (libbrotli-dev here, libbrotli1 at runtime) so it gets
+# Debian's security updates; the submodule's own library would need a separate cmake build.
 git -C /tmp/ngx_brotli submodule update --init --recursive
 mv /tmp/ngx_brotli /tmp/openresty/ngx_brotli
 
