@@ -26,6 +26,8 @@ RUN apt-get update \
 	git \
 	libmaxminddb-dev \
 	libmodsecurity-dev \
+	libxml2-dev \
+	libxslt1-dev \
 	dos2unix
 
 # Lua build

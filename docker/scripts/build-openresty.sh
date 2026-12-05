@@ -51,6 +51,15 @@ git clone 'https://github.com/owasp-modsecurity/ModSecurity-nginx.git'
 git -C /tmp/ModSecurity-nginx -c advice.detachedHead=false checkout "$MODSEC_NGINX_COMMIT"
 [ "$(git -C /tmp/ModSecurity-nginx rev-parse HEAD)" = "$MODSEC_NGINX_COMMIT" ]
 mv /tmp/ModSecurity-nginx /tmp/openresty/ModSecurity-nginx
+
+# WebDAV PROPFIND/OPTIONS for serving WebDAV from nginx (upstream #11; proxying WebDAV already
+# works without it). Pinned to the v3.0.0 commit; test-compiled against nginx 1.31.9 and
+# answered PROPFIND with 207. Uses libxml2, which libmodsecurity3 already pulls in at runtime.
+DAV_EXT_COMMIT=f5e30888a256136d9c550bf1ada77d6ea78a48af
+git clone 'https://github.com/arut/nginx-dav-ext-module.git'
+git -C /tmp/nginx-dav-ext-module -c advice.detachedHead=false checkout "$DAV_EXT_COMMIT"
+[ "$(git -C /tmp/nginx-dav-ext-module rev-parse HEAD)" = "$DAV_EXT_COMMIT" ]
+mv /tmp/nginx-dav-ext-module /tmp/openresty/nginx-dav-ext-module
 cd /tmp/openresty
 
 make
@@ -111,7 +120,8 @@ cd "/tmp/openresty/openresty-${OPENRESTY_VERSION}"
 	--add-dynamic-module=/tmp/openresty/ngx_http_geoip2_module \
 	--add-dynamic-module=/tmp/openresty/ngx_brotli \
 	--add-dynamic-module=/tmp/openresty/nginx-rtmp-module \
-	--add-dynamic-module=/tmp/openresty/ModSecurity-nginx
+	--add-dynamic-module=/tmp/openresty/ModSecurity-nginx \
+	--add-dynamic-module=/tmp/openresty/nginx-dav-ext-module
 
 make -j"$(nproc)"
 

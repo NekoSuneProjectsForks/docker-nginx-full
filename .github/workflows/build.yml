@@ -82,6 +82,7 @@ jobs:
               "load_module /usr/lib/nginx/modules/ngx_http_brotli_filter_module.so;" \
               "load_module /usr/lib/nginx/modules/ngx_rtmp_module.so;" \
               "load_module /usr/lib/nginx/modules/ngx_http_modsecurity_module.so;" \
+              "load_module /usr/lib/nginx/modules/ngx_http_dav_ext_module.so;" \
               "events {}" \
               "rtmp { server { listen 1935; application live { live on; } } }" \
               "http { brotli on; lua_shared_dict crowdsec_cache 1m; init_by_lua_block { require(\"cjson\"); require(\"resty.http\"); require(\"crowdsec\") } server { listen 8080; modsecurity on; modsecurity_rules_file /etc/nginx/modsec/main.conf; } }" \

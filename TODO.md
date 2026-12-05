@@ -110,11 +110,11 @@ Cherry-pick a PR with `git fetch upstream pull/<n>/head:pr-<n>`.
 - [x] Brotli: issue #20, PRs #39 (add brotli support) and #21 (brotli as git submodule). Take #39 (same as section 4)
 - [x] ModSecurity WAF: issue #17, PR #3 (from 2022, needs updating to the current build scripts)
 - [x] CrowdSec bouncer: issue #26 (install script not run), PR #8 (bouncer 1.1.0)
-- [ ] `ngx_stream_log_module` / stream logging: issue #30
-- [ ] WebDAV `PROPFIND`: issue #11 (needs `nginx-dav-ext-module`)
+- [x] `ngx_stream_log_module` / stream logging: issue #30 (already built in with --with-stream; NPM streams already log)
+- [x] WebDAV `PROPFIND`: issue #11 (nginx-dav-ext-module added) (needs `nginx-dav-ext-module`)
 
 ### Image / runtime
-- [ ] Run nginx as a configurable user with `PUID`/`PGID`: issue #23
+- [x] Run nginx as a configurable user with `PUID`/`PGID`: issue #23 (handled by NPM: PUID/PGID + `user npm`)
 - [ ] Alpine variant for a smaller image: issue #9 (low priority; Debian is what NPM tests on)
 - [ ] Issue #37 Reliability complaint (title cut off; read it)
 - [ ] Old support-type issues, probably NPM config problems rather than the image: #18 (502 Bad Gateway), #5 (can't add custom SSL), #2 (nginx test failed)
