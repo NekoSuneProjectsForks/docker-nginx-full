@@ -73,3 +73,29 @@ NPM installs DNS plugins with pip at runtime the first time you pick a provider.
 - [ ] Verify OpenResty download checksums
 - [ ] Merge upstream `master` regularly
 - [ ] Image size check: `build-essential` leftovers, `gcc`/`g++`/`make` kept in `certbot-node` (needed for native npm modules, but could be removed after `yarn install` in NPM)
+
+## 7. Upstream open issues and PRs (checked 2026-12-05)
+
+From [NginxProxyManager/docker-nginx-full](https://github.com/NginxProxyManager/docker-nginx-full): all 12 open issues and all 13 open PRs.
+Cherry-pick a PR with `git fetch upstream pull/<n>/head:pr-<n>`.
+
+### Security first
+- [ ] PR #45 Apply nginx 1.31.9's full source diff instead of three picked patches. Related NPM issue #5963 (base image CVEs, 24 comments). Do this before anything else
+- [ ] PR #46 Pin the geoip2 module to a fixed commit (same as section 6)
+- [ ] Issue #24 Certbot `AttributeError: module 'lib' has no attribute 'X509_V_FLAG_CB_ISSUER_CHECK'` (pyOpenSSL/cryptography mismatch; same root as NPM pinned issue #5606). Pin compatible versions (section 5)
+
+### Modules people asked for
+- [ ] Brotli: issue #20, PRs #39 (add brotli support) and #21 (brotli as git submodule). Take #39 (same as section 4)
+- [ ] ModSecurity WAF: issue #17, PR #3 (from 2022, needs updating to the current build scripts)
+- [ ] CrowdSec bouncer: issue #26 (install script not run), PR #8 (bouncer 1.1.0)
+- [ ] `ngx_stream_log_module` / stream logging: issue #30
+- [ ] WebDAV `PROPFIND`: issue #11 (needs `nginx-dav-ext-module`)
+
+### Image / runtime
+- [ ] Run nginx as a configurable user with `PUID`/`PGID`: issue #23
+- [ ] Alpine variant for a smaller image: issue #9 (low priority; Debian is what NPM tests on)
+- [ ] Issue #37 Reliability complaint (title cut off; read it)
+- [ ] Old support-type issues, probably NPM config problems rather than the image: #18 (502 Bad Gateway), #5 (can't add custom SSL), #2 (nginx test failed)
+
+### Old PRs (2022–2024), likely already covered or outdated
+- [ ] #12 echo fix, #13/#16 certbot cryptography versions, #14/#15 version bumps, #31 wrong build arg, #32 formatting in `build-openresty`. Check each against current files; most only need closing
