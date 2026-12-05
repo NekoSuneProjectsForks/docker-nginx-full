@@ -77,7 +77,9 @@ jobs:
           docker run --rm --entrypoint /bin/bash "${DOCKER_IMAGE}:certbot-node-amd64" -c '
             set -e
             nginx -V 2>&1 | grep -q "with-nginx-1.31.10.patch"
+            mkdir -p /var/log/nginx
             printf "%s\n" \
+              "user root;" \
               "load_module /usr/lib/nginx/modules/ngx_http_geoip2_module.so;" \
               "load_module /usr/lib/nginx/modules/ngx_http_brotli_filter_module.so;" \
               "load_module /usr/lib/nginx/modules/ngx_rtmp_module.so;" \
