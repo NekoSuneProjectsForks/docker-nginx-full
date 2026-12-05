@@ -17,8 +17,20 @@ echo -e "${BLUE}❯ ${GREEN}OpenResty install completed${RESET}"
 echo -e "${BLUE}❯ ${CYAN}Installing OpenResty plugins...${RESET}"
 
 cd /
-luarocks install lua-cjson
+# Pinned: LuaRocks packages can change under the same name (and luarocks.org had a security
+# incident in September 2026). Installed first, so lua-resty-openidc reuses these versions.
+luarocks install lua-cjson 2.1.0.10-1
+luarocks install lua-resty-http 0.17.2-0
 luarocks install lua-resty-openidc
-# luarocks install lua-resty-http
+
+# CrowdSec Lua bouncer library (not on LuaRocks). Pinned to the v1.0.19 commit; the build
+# fails if that commit can't be checked out. NPM's CrowdSec option loads it from lualib.
+CS_BOUNCER_COMMIT=ec94d512927cf70be865686e4eb928d128189633
+git clone --quiet https://github.com/crowdsecurity/lua-cs-bouncer.git /tmp/lua-cs-bouncer
+git -C /tmp/lua-cs-bouncer -c advice.detachedHead=false checkout --quiet "$CS_BOUNCER_COMMIT"
+[ "$(git -C /tmp/lua-cs-bouncer rev-parse HEAD)" = "$CS_BOUNCER_COMMIT" ]
+mkdir -p /etc/nginx/lualib
+cp -r /tmp/lua-cs-bouncer/lib/. /etc/nginx/lualib/
+rm -rf /tmp/lua-cs-bouncer
 
 echo -e "${BLUE}❯ ${GREEN}OpenResty plugins install completed${RESET}"
