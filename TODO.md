@@ -74,7 +74,21 @@ NPM installs DNS plugins with pip at runtime the first time you pick a provider.
 - [ ] Merge upstream `master` regularly
 - [ ] Image size check: `build-essential` leftovers, `gcc`/`g++`/`make` kept in `certbot-node` (needed for native npm modules, but could be removed after `yarn install` in NPM)
 
-## 7. Upstream open issues and PRs (checked 2026-12-05)
+## 7. DDoS and exploit protection modules
+
+What the NPM fork's "DDoS and exploit protection" section needs from this image.
+
+- [ ] Check what's already there: `limit_req`/`limit_conn` (core nginx), `lua-resty-limit-traffic` and `lua-resty-lrucache` (bundled with OpenResty), GeoIP2 (dynamic module). Confirm each loads in the final image
+- [ ] **ModSecurity v3** (`libmodsecurity3` + `ModSecurity-nginx` connector) as a dynamic module. Update upstream PR #3 to the current `build-openresty.sh`
+- [ ] **OWASP Core Rule Set** baked in at a pinned version under `/etc/nginx/modsec/crs`, with a weekly rebuild to pick up new rule releases
+- [ ] **CrowdSec nginx (Lua) bouncer**: update upstream PR #8 and fix the install script not running (issue #26). Bouncer is off unless an API key is set
+- [ ] Lua libraries for the challenge page and ban lists: `lua-resty-http`, `lua-resty-cookie`, `lua-resty-string` (HMAC for signed cookies), `lua-resty-jwt`
+- [ ] Optional `testcookie-nginx-module` as a lightweight non-Lua bot filter (only if the Lua challenge is too heavy)
+- [ ] Test in `test/`: hit a `limit_req` location fast and check for `429`; send a CRS test payload and check for `403`; check the Lua challenge returns a cookie
+- [ ] Keep the extra modules dynamic so the image still runs without them loaded
+- [ ] Watch image size; ModSecurity + CRS add a lot. Maybe a separate `certbot-node-waf` tag
+
+## 8. Upstream open issues and PRs (checked 2026-12-05)
 
 From [NginxProxyManager/docker-nginx-full](https://github.com/NginxProxyManager/docker-nginx-full): all 12 open issues and all 13 open PRs.
 Cherry-pick a PR with `git fetch upstream pull/<n>/head:pr-<n>`.
