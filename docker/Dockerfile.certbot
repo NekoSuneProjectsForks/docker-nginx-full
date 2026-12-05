@@ -41,7 +41,7 @@ RUN pip install --no-cache-dir --upgrade 'pyopenssl' \
 RUN CERTBOT_VERSION="$(pip show certbot | awk '/^Version:/ {print $2}')" \
 	&& test -n "$CERTBOT_VERSION" \
 	&& pip install --no-cache-dir "certbot-dns-cloudflare==${CERTBOT_VERSION}" "acme==${CERTBOT_VERSION}" \
-	&& certbot plugins --text 2>/dev/null | grep -q 'dns-cloudflare'
+	&& pip show certbot-dns-cloudflare >/dev/null
 
 #############
 # Final Image
