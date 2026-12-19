@@ -97,27 +97,75 @@ jobs:
           - arch: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 25
+    env:
+      # Job-level env cannot read workflow env, so the image is "$DOCKER_IMAGE:$TAG"
+      TAG: certbot-node-${{ matrix.arch }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: images-${{ matrix.arch }}
-      - name: Test certbot-node
+      - name: Load images
+        run: docker load -i images.tar
+      - name: Modules, protection, Lua and HTTP/3
         run: |
-          docker load -i images.tar
-          image="$DOCKER_IMAGE:certbot-node-${{ matrix.arch }}"
           docker run --rm --pull=never -i -v "$PWD/docker/certbot-constraints.txt:/constraints:ro" \
-            --entrypoint bash "$image" -s < scripts/ci/smoke.sh
-          scripts/ci/test.sh "$image"
+            --entrypoint bash "$DOCKER_IMAGE:$TAG" -s < scripts/ci/smoke.sh
+      - name: Test page and Lua HTTP client
+        run: scripts/ci/test.sh "$DOCKER_IMAGE:$TAG"
+      - name: RTMP publish and playback
+        run: docker run --rm --pull=never -i --entrypoint bash "$DOCKER_IMAGE:$TAG" -s < scripts/ci/rtmp.sh
+      - name: Read-only, no-new-privileges, unprivileged workers
+        run: scripts/ci/hardened.sh "$DOCKER_IMAGE:$TAG"
+      - name: Image sizes
+        run: |
+          {
+            echo "### Image sizes (${{ matrix.arch }}, uncompressed)"
+            echo '| Image | Size |'
+            echo '| --- | --- |'
+            for tag in latest certbot certbot-node; do
+              size=$(docker image inspect "$DOCKER_IMAGE:$tag-${{ matrix.arch }}" --format '{{.Size}}')
+              echo "| \`$tag\` | $((size / 1024 / 1024)) MiB |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Weekly reminder to merge upstream: warns when NginxProxyManager/docker-nginx-full has
+  # commits this fork doesn't. Never fails the run.
+  upstream:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Compare with upstream master
+        run: |
+          git fetch --quiet https://github.com/NginxProxyManager/docker-nginx-full.git master
+          behind=$(git rev-list --count HEAD..FETCH_HEAD)
+          if [ "$behind" -gt 0 ]; then
+            echo "::warning title=Upstream has new commits::$behind upstream commit(s) not merged into this fork yet"
+            {
+              echo "### $behind upstream commit(s) to merge"
+              echo '```'
+              git log --oneline HEAD..FETCH_HEAD
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Up to date with upstream master" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   publish:
     if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'schedule')
     permissions:
       packages: write
+      # Keyless cosign signing and GitHub build provenance attestations
+      id-token: write
+      attestations: write
     needs: smoke
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
@@ -141,12 +189,71 @@ jobs:
           done
 
       - name: Create multi-arch tags
+        id: tags
         run: |
+          digest() {
+            docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq -r .digest
+          }
           for tag in latest certbot certbot-node; do
             docker buildx imagetools create -t "${DOCKER_IMAGE}:${tag}" \
               "${DOCKER_IMAGE}:${tag}-amd64" "${DOCKER_IMAGE}:${tag}-arm64"
+            echo "${tag//-/_}=$(digest "${DOCKER_IMAGE}:${tag}")" >> "$GITHUB_OUTPUT"
           done
           docker buildx imagetools inspect "${DOCKER_IMAGE}:certbot-node"
+
+      # Keyless signatures (Sigstore, tied to this workflow) and an SPDX SBOM per architecture.
+      # Verify with the commands in the README.
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        id: syft
+      - name: Sign images and attach SBOMs
+        env:
+          SYFT: ${{ steps.syft.outputs.cmd }}
+          DIGESTS: >-
+            ${{ steps.tags.outputs.latest }}
+            ${{ steps.tags.outputs.certbot }}
+            ${{ steps.tags.outputs.certbot_node }}
+        run: |
+          for digest in $DIGESTS; do
+            # --recursive also signs the per-architecture images in the index
+            cosign sign --yes --recursive "${DOCKER_IMAGE}@${digest}"
+          done
+          for tag in latest certbot certbot-node; do
+            for arch in amd64 arm64; do
+              ref="${DOCKER_IMAGE}:${tag}-${arch}"
+              digest=$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' | jq -r .digest)
+              "$SYFT" scan "registry:${DOCKER_IMAGE}@${digest}" -q -o "spdx-json=sbom-${tag}-${arch}.spdx.json"
+              cosign attest --yes --type spdxjson --predicate "sbom-${tag}-${arch}.spdx.json" "${DOCKER_IMAGE}@${digest}"
+            done
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sbom
+          path: sbom-*.spdx.json
+          retention-days: 90
+
+      # GitHub build provenance, pushed to GHCR next to each image
+      - name: Provenance for latest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.DOCKER_IMAGE }}
+          subject-digest: ${{ steps.tags.outputs.latest }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Provenance for certbot
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.DOCKER_IMAGE }}
+          subject-digest: ${{ steps.tags.outputs.certbot }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: Provenance for certbot-node
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.DOCKER_IMAGE }}
+          subject-digest: ${{ steps.tags.outputs.certbot_node }}
+          push-to-registry: true
+          create-storage-record: false
 
       - name: Notify Nginx Proxy Manager
         env:

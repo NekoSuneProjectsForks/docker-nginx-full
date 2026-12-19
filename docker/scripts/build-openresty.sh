@@ -119,4 +119,15 @@ cd "/tmp/openresty/openresty-${OPENRESTY_VERSION}"
 
 make -j"$(nproc)"
 
+# Install into a staging root here, so the final image copies only the installed files.
+# Copying the whole build tree and deleting it later shipped ~135 MB of sources and object
+# files in a lower layer (upstream issue #37: "almost 1gb of storage").
+STAGE=/tmp/openresty-root
+make install DESTDIR="$STAGE"
+# /var/run is a symlink to /run in Debian; the final image creates its runtime dirs itself
+rm -rf "$STAGE/var"
+
+# Stylesheet for the RTMP statistics page (`rtmp_stat_stylesheet stat.xsl;`)
+install -D -m 644 /tmp/openresty/nginx-rtmp-module/stat.xsl "$STAGE/etc/nginx/rtmp/stat.xsl"
+
 echo -e "${BLUE}❯ ${GREEN}OpenResty build completed${RESET}"

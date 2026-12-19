@@ -57,12 +57,32 @@ events {}
 http {
 	limit_req_zone $binary_remote_addr zone=smoke_requests:1m rate=1r/m;
 	limit_conn_zone $binary_remote_addr zone=smoke_connections:1m;
+	lua_shared_dict healthcheck 1m;
 	init_by_lua_block {
 		require("resty.limit.req")
 		require("resty.limit.conn")
+		require("resty.limit.traffic")
 		require("resty.lrucache")
 		require("resty.string")
+		require("resty.sha256")
 		require("resty.http")
+		require("resty.jwt")
+		require("resty.cookie")
+		require("resty.session")
+		require("resty.openidc")
+		require("resty.upstream.healthcheck")
+	}
+	upstream smoke_backend {
+		server 127.0.0.1:8080;
+	}
+	# Active health checks in Lua (in place of the ngx_http_upstream_check C module)
+	init_worker_by_lua_block {
+		local ok, err = require("resty.upstream.healthcheck").spawn_checker({
+			shm = "healthcheck", upstream = "smoke_backend", type = "http",
+			http_req = "GET /health HTTP/1.0\r\nHost: localhost\r\n\r\n",
+			interval = 2000, timeout = 1000, valid_statuses = {204},
+		})
+		if not ok then ngx.log(ngx.ERR, "healthcheck: ", err) error(err) end
 	}
 	server {
 		listen 127.0.0.1:8080;
@@ -79,6 +99,34 @@ http {
 			modsecurity_rules 'SecRule REQUEST_HEADERS:X-Smoke "@streq deny" "id:10001,phase:1,deny,status:403,nolog"';
 			alias /tmp/ready.txt;
 		}
+		# Challenge page pattern: first visit gets a signed cookie, later visits pass with it
+		location = /challenge {
+			content_by_lua_block {
+				local jwt = require("resty.jwt")
+				local cookie = assert(require("resty.cookie"):new())
+				local secret = "smoke-test-secret"
+				local token = cookie:get("npm_challenge")
+				if token then
+					local checked = jwt:verify(secret, token)
+					if checked.verified and checked.payload.sub == ngx.var.remote_addr then
+						return ngx.say("passed")
+					end
+					return ngx.exit(403)
+				end
+				local signed = jwt:sign(secret, {
+					header = { typ = "JWT", alg = "HS256" },
+					payload = { sub = ngx.var.remote_addr, exp = ngx.time() + 60 },
+				})
+				assert(cookie:set({ key = "npm_challenge", value = signed, path = "/", httponly = true }))
+				ngx.say("challenge")
+			}
+		}
+		location = /health { return 204; }
+		location = /upstreams {
+			content_by_lua_block {
+				ngx.print(require("resty.upstream.healthcheck").status_page())
+			}
+		}
 	}
 }
 CONF
@@ -90,6 +138,56 @@ curl -4fsS --retry 4 --retry-connrefused --retry-delay 1 "$url/ready.txt" | grep
 test "$(curl -4sS -o /dev/null -w '%{http_code}' "$url/ready.txt")" = 429
 curl -4fsS "$url/policy" | grep -qx ok
 test "$(curl -4sS -H 'X-Smoke: deny' -o /dev/null -w '%{http_code}' "$url/policy")" = 403
+
+jar=/tmp/challenge.jar
+curl -4fsS -c "$jar" "$url/challenge" | grep -qx challenge
+grep -q 'npm_challenge' "$jar"
+curl -4fsS -b "$jar" "$url/challenge" | grep -qx passed
+test "$(curl -4sS -b 'npm_challenge=forged.token.value' -o /dev/null -w '%{http_code}' "$url/challenge")" = 403
+
+# The checker runs every 2 s; wait for it to report the peer
+for _ in $(seq 1 10); do
+	curl -4fsS "$url/upstreams" | grep -qiE '127\.0\.0\.1:8080 up$' && break
+	sleep 1
+done
+curl -4fsS "$url/upstreams" | tee /dev/stderr | grep -qiE '127\.0\.0\.1:8080 up$'
+kill -QUIT "$pid"
+wait "$pid"
+trap - EXIT
+
+# HTTP/3: a QUIC listener must start next to TLS on the same port (NPM publishes UDP 443)
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 -subj /CN=localhost \
+	-keyout /tmp/h3.key -out /tmp/h3.crt 2>/dev/null
+cat >/tmp/h3.conf <<'CONF'
+user root;
+events {}
+http {
+	server {
+		listen 127.0.0.1:8443 ssl;
+		listen 127.0.0.1:8443 quic reuseport;
+		http2 on;
+		http3 on;
+		ssl_certificate /tmp/h3.crt;
+		ssl_certificate_key /tmp/h3.key;
+		add_header Alt-Svc 'h3=":8443"; ma=60' always;
+		location / { return 200 "$server_protocol\n"; }
+	}
+}
+CONF
+nginx -t -c /tmp/h3.conf
+nginx -c /tmp/h3.conf -g 'daemon off;' &
+pid=$!
+trap 'kill -QUIT "$pid" 2>/dev/null || true' EXIT
+h3=https://127.0.0.1:8443/
+curl -ksS --retry 4 --retry-connrefused --retry-delay 1 -D /tmp/h3.headers "$h3" | grep -q '^HTTP/'
+grep -qi '^alt-svc: h3=":8443"' /tmp/h3.headers
+# UDP socket bound on 127.0.0.1:8443 (hex 0100007F:20FB)
+awk '$2 == "0100007F:20FB" { found = 1 } END { exit !found }' /proc/net/udp
+if curl -V | grep -qw HTTP3; then
+	curl -ksS --http3-only "$h3" | grep -qx 'HTTP/3.0'
+else
+	echo "curl in the image has no HTTP/3 support; checked the QUIC listener only"
+fi
 kill -QUIT "$pid"
 wait "$pid"
 trap - EXIT
