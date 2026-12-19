@@ -71,7 +71,7 @@ RUN apt-get update \
 	gettext \
 	wget \
 	xz-utils \
-	libmaxminddb-dev \
+	libmaxminddb0 \
 	libmodsecurity3t64 \
 	libbrotli1 \
 	moreutils \
@@ -86,8 +86,8 @@ COPY --from=nginxbuilder /tmp/lua /tmp/lua
 COPY --from=nginxbuilder /tmp/luarocks /tmp/luarocks
 COPY ./docker/scripts/install-lua.sh /tmp/install-lua.sh
 
-# Copy openresty build from first image
-COPY --from=nginxbuilder /tmp/openresty /tmp/openresty
+# Copy the installed OpenResty files (not the build tree) from the first image
+COPY --from=nginxbuilder /tmp/openresty-root/ /
 COPY ./docker/scripts/install-openresty.sh /tmp/install-openresty.sh
 
 ARG OPENRESTY_VERSION

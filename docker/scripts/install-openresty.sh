@@ -6,10 +6,10 @@ YELLOW='\E[1;33m'
 GREEN='\E[1;32m'
 RESET='\E[0m'
 
-echo -e "${BLUE}❯ ${CYAN}Installing OpenResty ${YELLOW}${OPENRESTY_VERSION}...${RESET}"
+echo -e "${BLUE}❯ ${CYAN}Configuring OpenResty ${YELLOW}${OPENRESTY_VERSION}...${RESET}"
 
-cd "/tmp/openresty/openresty-${OPENRESTY_VERSION}"
-make install
+# OpenResty itself was installed in the builder stage and copied in (see build-openresty.sh)
+nginx -V
 
 # NPM includes this directory at main scope. Each loader can be disabled independently.
 # The pinned GeoIP2 addon registers both modules when configured with --with-stream.
@@ -20,18 +20,26 @@ for module in /usr/lib/nginx/modules/*.so; do
 	[ -f "$module" ]
 	printf 'load_module %s;\n' "$module" > "/etc/nginx/modules/$(basename "$module" .so).conf"
 done
-rm -rf /tmp/openresty
+test -s /etc/nginx/rtmp/stat.xsl
 
-echo -e "${BLUE}❯ ${GREEN}OpenResty install completed${RESET}"
+echo -e "${BLUE}❯ ${GREEN}OpenResty configured${RESET}"
 
 echo -e "${BLUE}❯ ${CYAN}Installing OpenResty plugins...${RESET}"
 
 cd /
 # Pinned: LuaRocks packages can change under the same name (and luarocks.org had a security
-# incident in September 2026). Installed first, so lua-resty-openidc reuses these versions.
+# incident in September 2026). Dependencies are installed first at fixed versions, so the
+# later rocks reuse them instead of resolving the newest release.
+#   resty.jwt + resty.cookie: signed cookies for NPM's password-lock and challenge pages
+#   (resty.string, resty.lrucache, resty.limit.* and resty.upstream.healthcheck come with OpenResty)
 luarocks install lua-cjson 2.1.0.10-1
 luarocks install lua-resty-http 0.17.2-0
-luarocks install lua-resty-openidc
+luarocks install lua-resty-openssl 1.10.1-1
+luarocks install lua-ffi-zlib 0.6-0
+luarocks install lua-resty-jwt 0.4.0-1
+luarocks install lua-resty-cookie 0.4.1-1
+luarocks install lua-resty-session 4.5.1-1
+luarocks install lua-resty-openidc 1.9.5-1
 
 # CrowdSec Lua bouncer library (not on LuaRocks). Pinned to the v1.0.19 commit; the build
 # fails if that commit can't be checked out. NPM's CrowdSec option loads it from lualib.

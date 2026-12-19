@@ -6,10 +6,13 @@ FROM debian:trixie-slim AS certbotbuilder
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
+# Rust comes from Debian's signed packages instead of a piped rustup script. It is only used
+# if pip has to compile cryptography from source (wheels exist for amd64 and arm64).
 RUN apt-get update
 RUN apt-get install -y \
 	build-essential \
 	ca-certificates \
+	cargo \
 	curl \
 	libaugeas0 \
 	libffi-dev \
@@ -18,19 +21,15 @@ RUN apt-get install -y \
 	pkg-config \
 	python3 \
 	python3-dev \
-	python3-venv
+	python3-venv \
+	rustc
 
 ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 
-# Yes, python compilation requires rust.
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-ENV PATH="/root/.cargo/bin:$PATH"
-
-# It's all about pip now.
+# It's all about pip now. Debian's venv already includes pip (via ensurepip), so there is no
+# unverified get-pip.py download.
 RUN python3 -m venv /opt/certbot/
 ENV PATH="/opt/certbot/bin:$PATH"
-
-RUN curl -L 'https://bootstrap.pypa.io/get-pip.py' | python3
 
 COPY ./docker/certbot-constraints.txt /tmp/certbot-constraints.txt
 RUN pip install --no-cache-dir -c /tmp/certbot-constraints.txt 'pyopenssl' \
@@ -70,8 +69,10 @@ COPY --from=certbotbuilder /opt/certbot /opt/certbot
 
 ENV PATH="/opt/certbot/bin:$PATH"
 
+# Re-running venv points it at this image's python3 and reinstalls Debian's bundled pip
+# (NPM uses pip to install DNS plugins other than Cloudflare at runtime)
 RUN python3 -m venv /opt/certbot/ \
-	&& curl -L 'https://bootstrap.pypa.io/get-pip.py' | /opt/certbot/bin/python3 \
+	&& /opt/certbot/bin/pip --version \
 	&& sed -i 's/include-system-site-packages = false/include-system-site-packages = true/g' -i /opt/certbot/pyvenv.cfg \
 	&& ln -s /opt/certbot/bin/certbot /usr/bin/certbot
 
