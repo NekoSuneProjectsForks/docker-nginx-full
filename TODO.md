@@ -71,7 +71,7 @@ NPM installs DNS plugins with pip at runtime the first time you pick a provider.
 
 - [x] Keep `OPENRESTY_VERSION`, `LUA_VERSION`, `LUAROCKS_VERSION` and `NODE_MAJOR` in `docker/docker-bake.hcl`
 - [x] Pin the `ngx_http_geoip2_module` clone to a tag (it clones `master` now, so builds aren't reproducible)
-- [ ] Verify OpenResty download checksums
+- [x] Verify SHA-256 before extracting OpenResty, Lua and LuaRocks
 - [ ] Merge upstream `master` regularly
 - [ ] Image size check: `build-essential` leftovers, `gcc`/`g++`/`make` kept in `certbot-node` (needed for native npm modules, but could be removed after `yarn install` in NPM)
 

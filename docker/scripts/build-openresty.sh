@@ -10,14 +10,13 @@ echo -e "${BLUE}❯ ${CYAN}Building OpenResty ${YELLOW}${OPENRESTY_VERSION} with
 
 cd /tmp
 
-# The official releases:
-# wget "https://openresty.org/download/openresty-${OPENRESTY_VERSION}.tar.gz" -O "openresty-${OPENRESTY_VERSION}.tar.gz"
+# Use the complete release bundle so the digest also covers the bundled nginx and LuaJIT.
+archive="openresty-${OPENRESTY_VERSION}.tar.gz"
+wget "https://openresty.org/download/$archive" -O "$archive"
+echo "71d49935bdc186dafc1f4b0a8ba44dba1bf4abc8ca52d4621f2039ec8fdcc95f  $archive" | sha256sum -c -
+mkdir /tmp/openresty
+tar -xzf "$archive" -C /tmp/openresty
 
-# The github tagged releases:
-wget "https://github.com/openresty/openresty/archive/refs/tags/v${OPENRESTY_VERSION}.tar.gz" -O "openresty-${OPENRESTY_VERSION}.tar.gz"
-
-tar -xzf "openresty-${OPENRESTY_VERSION}.tar.gz"
-mv "/tmp/openresty-${OPENRESTY_VERSION}" /tmp/openresty
 # Pinned, so a new push to that repo can't change what gets compiled into nginx.
 # To update: review the module's changes, then replace the hash. The build fails
 # if this commit can't be checked out. (Upstream PR #46)
@@ -62,9 +61,6 @@ git clone 'https://github.com/arut/nginx-dav-ext-module.git'
 git -C /tmp/nginx-dav-ext-module -c advice.detachedHead=false checkout "$DAV_EXT_COMMIT"
 [ "$(git -C /tmp/nginx-dav-ext-module rev-parse HEAD)" = "$DAV_EXT_COMMIT" ]
 mv /tmp/nginx-dav-ext-module /tmp/openresty/nginx-dav-ext-module
-cd /tmp/openresty
-
-make
 
 # Bring the nginx 1.31.9 bundled in OpenResty 1.31.9.1 up to nginx 1.31.10's source
 # (CVE-2026-132779 and a CPU hog with SSL backends). The patch is the unmodified diff
