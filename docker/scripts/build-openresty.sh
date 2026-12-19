@@ -70,16 +70,12 @@ make
 # (CVE-2026-132779 and a CPU hog with SSL backends). The patch is the unmodified diff
 # between the nginx release tags (see its header); no OpenResty patch touches those files.
 # git apply allows no fuzz, so a mismatch fails the build. `nginx -V` shows the patch level.
-BUILD_ARGS=()
-if [ "${OPENRESTY_VERSION}" = "1.31.9.1" ]; then
-	git -C "/tmp/openresty/openresty-${OPENRESTY_VERSION}/bundle/nginx-1.31.9" apply /tmp/openresty-patches/nginx-1.31.10.patch
-	BUILD_ARGS=(--build=with-nginx-1.31.10.patch)
-fi
+git -C "/tmp/openresty/openresty-${OPENRESTY_VERSION}/bundle/nginx-1.31.9" apply /tmp/openresty-patches/nginx-1.31.10.patch
 
 cd "/tmp/openresty/openresty-${OPENRESTY_VERSION}"
 
 ./configure \
-	"${BUILD_ARGS[@]}" \
+	--build=with-nginx-1.31.10.patch \
 	--prefix=/etc/nginx \
 	--sbin-path=/usr/sbin/nginx \
 	--modules-path=/usr/lib/nginx/modules \

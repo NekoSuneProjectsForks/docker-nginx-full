@@ -1,7 +1,7 @@
 FROM certbot AS final
 
 ARG TARGETPLATFORM
-ARG NODE_MAJOR=26
+ARG NODE_MAJOR
 
 LABEL maintainer="Jamie Curnow <jc@jc21.com>"
 

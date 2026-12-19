@@ -69,7 +69,7 @@ NPM installs DNS plugins with pip at runtime the first time you pick a provider.
 
 ## 6. Upkeep
 
-- [ ] Keep `OPENRESTY_VERSION`, `LUA_VERSION`, `LUAROCKS_VERSION` and `NODE_MAJOR` in one place (they're duplicated in `docker-bake.hcl` and the `Jenkinsfile`)
+- [x] Keep `OPENRESTY_VERSION`, `LUA_VERSION`, `LUAROCKS_VERSION` and `NODE_MAJOR` in `docker/docker-bake.hcl`
 - [x] Pin the `ngx_http_geoip2_module` clone to a tag (it clones `master` now, so builds aren't reproducible)
 - [ ] Verify OpenResty download checksums
 - [ ] Merge upstream `master` regularly

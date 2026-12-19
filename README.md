@@ -1,9 +1,6 @@
 # nginx-full
 
 <p>
-  <img src="https://img.shields.io/badge/openresty-1.31.9.1-green.svg?style=for-the-badge">
-  <img src="https://img.shields.io/badge/lua-5.1.5-green.svg?style=for-the-badge">
-  <img src="https://img.shields.io/badge/luarocks-3.13.0-green.svg?style=for-the-badge">
   <a href="https://hub.docker.com/repository/docker/nginxproxymanager/nginx-full">
     <img src="https://img.shields.io/docker/stars/nginxproxymanager/nginx-full.svg?style=for-the-badge">
   </a>
