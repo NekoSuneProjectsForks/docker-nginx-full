@@ -24,7 +24,7 @@ Upstream builds with Jenkins (`.jenkins/Jenkinsfile`) and pushes to Docker Hub
 - [x] GitHub Actions workflow running `docker buildx bake` (`docker/docker-bake.hcl`) for amd64 + arm64
 - [x] Push to `ghcr.io/nekosuneprojectsforks/nginx-full` (set `DOCKER_IMAGE` with `--set`/`--var`)
 - [x] Only build the targets NPM needs (`base`, `certbot`, `certbot-node`) to save time; acmesh ones optional
-- [ ] Run `scripts/ci/test.sh` against the built image
+- [x] Run `scripts/ci/test.sh` and smoke-test nginx modules and pinned Certbot imports on both architectures before publishing
 - [x] Use the GHA cache. The Lua + OpenResty build under QEMU on arm64 is slow; consider the native `ubuntu-24.04-arm` runner
 - [x] Weekly scheduled rebuild for Debian security updates (Jenkins does it nightly)
 - [x] PRs: build only, no push
@@ -64,7 +64,7 @@ NPM installs DNS plugins with pip at runtime the first time you pick a provider.
 - [x] Pre-install `certbot-dns-cloudflare` in `Dockerfile.certbot` so Cloudflare never needs a runtime pip install (pinned to certbot's version, the one NPM requests)
 - [ ] Maybe pre-install other common ones you use
 - [x] Pin `certbot` and `cryptography` versions so a new release can't break renewals overnight
-- [ ] Add a test that runs `certbot plugins` and checks `dns-cloudflare` is listed
+- [x] Add a test that runs `certbot plugins` and checks `dns-cloudflare` is listed
 
 ## 6. Upkeep
 

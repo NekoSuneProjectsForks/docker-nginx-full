@@ -10,7 +10,12 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
 PROJ_DIR="$(cd "$SCRIPT_DIR/../../test" && pwd)"
 cd "$PROJ_DIR"
 
-export IMAGE_TAG="$1"
+export IMAGE="$1"
+if [[ "$IMAGE" != *:* ]]; then
+	# Legacy Jenkins calls pass only a tag.
+	IMAGE="${DOCKER_IMAGE:-nginxproxymanager/nginx-full}:$IMAGE"
+	docker pull "$IMAGE"
+fi
 export COMPOSE_PROJECT_NAME="nginxfulltest"
 
 # Colors
@@ -19,8 +24,7 @@ GREEN='\E[1;32m'
 RESET='\E[0m'
 
 start_containers() {
-	docker compose pull
-	docker compose up -d
+	docker compose up --pull never -d
 }
 
 stop_containers() {
@@ -54,7 +58,7 @@ cleanup() {
 
 run_test_a() {
 	local result
-	result="$(docker compose exec -T nginx curl -s 'http://127.0.0.1:8080')"
+	result="$(docker compose exec -T nginx curl -fsS --retry 10 --retry-connrefused --retry-delay 1 'http://127.0.0.1:8080')"
 	# check if result contains "Test page"
 	if [[ "$result" != *"Test Page"* ]]; then
 		echo -e "❌ ${RED}Test A failed${RESET}"
@@ -66,7 +70,7 @@ run_test_a() {
 
 run_test_b() {
 	local result
-	result="$(docker compose exec -T nginx curl -s 'http://127.0.0.1:8080/lua')"
+	result="$(docker compose exec -T nginx curl -fsS --retry 10 --retry-connrefused --retry-delay 1 'http://127.0.0.1:8080/lua')"
 	# check if result contains "Test page"
 	if [[ "$result" != *"Test Page"* ]]; then
 		echo -e "❌ ${RED}Test B failed${RESET}"
@@ -84,4 +88,3 @@ echo "========================="
 start_containers
 run_test_a
 run_test_b
-stop_containers
