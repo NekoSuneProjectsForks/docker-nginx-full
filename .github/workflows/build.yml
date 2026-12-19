@@ -146,3 +146,12 @@ jobs:
               "${DOCKER_IMAGE}:${tag}-amd64" "${DOCKER_IMAGE}:${tag}-arm64"
           done
           docker buildx imagetools inspect "${DOCKER_IMAGE}:certbot-node"
+
+      - name: Notify Nginx Proxy Manager
+        env:
+          GH_TOKEN: ${{ secrets.NPM_DISPATCH_TOKEN }}
+        run: |
+          if [[ -n "$GH_TOKEN" ]]; then
+            gh api --method POST repos/NekoSuneProjectsForks/nginx-proxy-manager/dispatches \
+              -f event_type=base-image-updated
+          fi

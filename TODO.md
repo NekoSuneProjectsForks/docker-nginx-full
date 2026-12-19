@@ -35,7 +35,8 @@ Upstream builds with Jenkins (`.jenkins/Jenkinsfile`) and pushes to Docker Hub
 The NPM Dockerfile already has `ARG BASE_IMAGE=nginxproxymanager/nginx-full:certbot-node`.
 
 - [ ] In the NPM fork's `.github/workflows/docker-build.yml`, pass `BASE_IMAGE=ghcr.io/nekosuneprojectsforks/nginx-full:certbot-node`
-- [ ] Rebuild NPM when a new base image is pushed (`repository_dispatch` from here to the NPM repo)
+- [x] Send `base-image-updated` after publication when `NPM_DISPATCH_TOKEN` is configured
+- [ ] Confirm the NPM workflow handles `base-image-updated`
 - [ ] Update labels and README (`org.label-schema.*` still point to upstream)
 
 ## 3. RTMP module (for RTMP forwarding in NPM)
