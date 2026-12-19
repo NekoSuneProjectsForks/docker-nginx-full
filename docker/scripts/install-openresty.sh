@@ -12,6 +12,9 @@ cd "/tmp/openresty/openresty-${OPENRESTY_VERSION}"
 make install
 
 # NPM includes this directory at main scope. Each loader can be disabled independently.
+# The pinned GeoIP2 addon registers both modules when configured with --with-stream.
+test -s /usr/lib/nginx/modules/ngx_http_geoip2_module.so
+test -s /usr/lib/nginx/modules/ngx_stream_geoip2_module.so
 mkdir -p /etc/nginx/modules
 for module in /usr/lib/nginx/modules/*.so; do
 	[ -f "$module" ]

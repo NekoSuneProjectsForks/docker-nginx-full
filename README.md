@@ -58,6 +58,13 @@ docker run \
   acme.sh -h
 ```
 
+### GeoIP2
+
+Mount your MaxMind database read-only at `/etc/nginx/geoip/GeoLite2-Country.mmdb`
+inside the container. The database is not bundled. Reference that path in a
+`geoip2` block in `http` or `stream`. NPM loads both modules through
+`include /etc/nginx/modules/*.conf;` at the top level.
+
 ### Building locally
 
 ```

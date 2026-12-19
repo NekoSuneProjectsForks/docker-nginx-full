@@ -18,6 +18,7 @@ for name in \
 	ngx_http_brotli_filter_module \
 	ngx_http_brotli_static_module \
 	ngx_http_dav_ext_module \
+	ngx_stream_geoip2_module \
 	ngx_http_geoip2_module \
 	ngx_http_modsecurity_module \
 	ngx_rtmp_module; do
@@ -31,6 +32,7 @@ cat >/tmp/smoke.conf <<'CONF'
 user root;
 include /etc/nginx/modules/*.conf;
 events {}
+stream {}
 rtmp { server { listen 1935; application live { live on; } } }
 http {
 	brotli on;

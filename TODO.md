@@ -50,8 +50,8 @@ The NPM Dockerfile already has `ARG BASE_IMAGE=nginxproxymanager/nginx-full:cert
 ## 4. More modules for missing NPM features
 
 - [x] **Brotli** (`google/ngx_brotli`) for better compression
-- [ ] **GeoIP2 for streams.** Check the dynamic module also builds the `stream` part (needed for country blocking on port forwards)
-- [ ] **Load the GeoIP2 module** by default and document where to put the MaxMind `.mmdb` file
+- [x] **GeoIP2 for streams.** Check the dynamic module also builds the `stream` part (needed for country blocking on port forwards)
+- [x] **Load the GeoIP2 module** by default and document where to put the MaxMind `.mmdb` file
 - [ ] **`ngx_http_upstream_check`-style health checks** (or do health checks in Lua with `lua-resty-upstream-healthcheck`)
 - [x] **Rate-limit/auth helpers in Lua:** add `lua-resty-http`, `lua-resty-jwt`, `lua-resty-cookie` to `install-openresty.sh`. These make the password-lock page in NPM simpler (check a signed cookie in Lua instead of a backend round trip)
 - [ ] **`ngx_http_proxy_connect_module`** only if forward-proxy mode is wanted (probably not)
