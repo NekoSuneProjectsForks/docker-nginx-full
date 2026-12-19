@@ -6,13 +6,14 @@ builds on (`nginx-full:certbot-node`). Anything that needs a new nginx module
 or OS package goes here, not in the NPM Dockerfile.
 
 What's in the image now (from `docker/scripts/build-openresty.sh`):
-- OpenResty 1.31.9.1 (nginx + Lua, `headers-more` included)
+- OpenResty 1.31.9.1 patched to nginx 1.31.10 (LuaJIT, `headers-more` included)
 - `--with-stream`, `stream_ssl`, `stream_ssl_preread`, `stream_realip`
 - `--with-http_v3_module` (HTTP/3 is already built in)
 - `auth_request`, `realip`, `sub`, `secure_link`, `stub_status`, `slice`, `mp4`, `flv`
-- GeoIP2 as a dynamic module (`ngx_http_geoip2_module`)
-- Lua 5.1.5, LuaRocks (`lua-cjson`, `lua-resty-openidc`)
-- Images: `latest` (base), `certbot`, `certbot-node`, `acmesh`, `acmesh-golang`, amd64 + arm64
+- Independent dynamic modules for Brotli (filter and static), RTMP, dav-ext, HTTP and stream GeoIP2, and ModSecurity v3
+- OWASP Core Rule Set under `/etc/nginx/modsec/crs` and the CrowdSec Lua bouncer for NPM to enable
+- Lua, LuaRocks, lua-cjson, lua-resty-http, lua-resty-openidc and OpenResty's bundled Lua libraries
+- GHCR targets for amd64 and arm64 include `latest`, `certbot` and `certbot-node` (NPM). Bake also supports `acmesh` and `acmesh-golang`.
 
 ---
 
@@ -27,7 +28,7 @@ Upstream builds with Jenkins (`.jenkins/Jenkinsfile`) and pushes to Docker Hub
 - [x] Run `scripts/ci/test.sh` and smoke-test nginx modules and pinned Certbot imports on both architectures before publishing
 - [x] Use the GHA cache. The Lua + OpenResty build under QEMU on arm64 is slow; consider the native `ubuntu-24.04-arm` runner
 - [x] Weekly scheduled rebuild for Debian security updates (Jenkins does it nightly)
-- [x] PRs: build only, no push
+- [x] PRs build and test without publishing
 - [ ] Make the GHCR package public
 
 ## 2. Point NPM at this image
@@ -37,7 +38,7 @@ The NPM Dockerfile already has `ARG BASE_IMAGE=nginxproxymanager/nginx-full:cert
 - [ ] In the NPM fork's `.github/workflows/docker-build.yml`, pass `BASE_IMAGE=ghcr.io/nekosuneprojectsforks/nginx-full:certbot-node`
 - [x] Send `base-image-updated` after publication when `NPM_DISPATCH_TOKEN` is configured
 - [ ] Confirm the NPM workflow handles `base-image-updated`
-- [ ] Update labels and README (`org.label-schema.*` still point to upstream)
+- [x] Update the image inventory, labels and README for the fork
 
 ## 3. RTMP module (for RTMP forwarding in NPM)
 
@@ -90,7 +91,7 @@ What the NPM fork's "DDoS and exploit protection" section needs from this image.
 - [ ] Watch image size; ModSecurity + CRS add a lot. Maybe a separate `certbot-node-waf` tag
 
 ### Hardening the image itself
-- [x] Trivy scan in the GitHub Actions build; fail on critical CVEs, weekly scheduled rescan
+- [x] Trivy reports high and critical findings in GitHub Actions, including weekly rebuilds
 - [ ] Sign images with cosign, publish SBOM + provenance
 - [ ] Verify checksums/signatures of everything downloaded during the build (OpenResty tarball, Lua, LuaRocks, rustup, get-pip, NodeSource script)
 - [ ] Remove build tools from final images where possible (`gcc`, `make`, `git` are left in `certbot-node`)

@@ -15,6 +15,7 @@ pipeline {
 		ansiColor('xterm')
 	}
 	environment {
+		DOCKER_IMAGE        = 'nginxproxymanager/nginx-full'
 		BUILDX_NAME         = "nginxfull_${GIT_BRANCH}"
 		BRANCH_LOWER        = "${BRANCH_NAME.toLowerCase().replaceAll('/', '-')}"
 	}

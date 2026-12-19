@@ -13,7 +13,7 @@ cd "$PROJ_DIR"
 export IMAGE="$1"
 if [[ "$IMAGE" != *:* ]]; then
 	# Legacy Jenkins calls pass only a tag.
-	IMAGE="${DOCKER_IMAGE:-nginxproxymanager/nginx-full}:$IMAGE"
+	IMAGE="${DOCKER_IMAGE:-ghcr.io/nekosuneprojectsforks/nginx-full}:$IMAGE"
 	docker pull "$IMAGE"
 fi
 export COMPOSE_PROJECT_NAME="nginxfulltest"

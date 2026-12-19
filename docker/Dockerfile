@@ -45,7 +45,7 @@ RUN /tmp/build-openresty.sh
 #############
 
 FROM debian:trixie-slim AS final
-LABEL maintainer="Jamie Curnow <jc@jc21.com>"
+LABEL maintainer="NekoSuneProjectsForks"
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -108,10 +108,11 @@ RUN apt-get update \
 # ModSecurity base settings + the file NPM includes (the rule set itself is installed above)
 COPY ./docker/files/modsec/modsecurity.conf ./docker/files/modsec/main.conf ./docker/files/modsec/main-detect.conf /etc/nginx/modsec/
 
-LABEL org.label-schema.schema-version="1.0" \
+LABEL org.opencontainers.image.source="https://github.com/NekoSuneProjectsForks/docker-nginx-full" \
+	org.label-schema.schema-version="1.0" \
 	org.label-schema.license="MIT" \
 	org.label-schema.name="nginx-full" \
 	org.label-schema.description="A base image for use by Nginx Proxy Manager" \
-	org.label-schema.url="https://github.com/nginxproxymanager/docker-nginx-full" \
-	org.label-schema.vcs-url="https://github.com/nginxproxymanager/docker-nginx-full.git" \
-	org.label-schema.cmd="docker run --rm -ti nginxproxymanager/nginx-full:latest"
+	org.label-schema.url="https://github.com/NekoSuneProjectsForks/docker-nginx-full" \
+	org.label-schema.vcs-url="https://github.com/NekoSuneProjectsForks/docker-nginx-full.git" \
+	org.label-schema.cmd="docker run --rm -ti ghcr.io/nekosuneprojectsforks/nginx-full:latest"

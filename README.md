@@ -1,59 +1,30 @@
 # nginx-full
 
-<p>
-  <a href="https://hub.docker.com/repository/docker/nginxproxymanager/nginx-full">
-    <img src="https://img.shields.io/docker/stars/nginxproxymanager/nginx-full.svg?style=for-the-badge">
-  </a>
-  <a href="https://hub.docker.com/repository/docker/nginxproxymanager/nginx-full">
-    <img src="https://img.shields.io/docker/pulls/nginxproxymanager/nginx-full.svg?style=for-the-badge">
-  </a>
-</p>
+This [fork](https://github.com/NekoSuneProjectsForks/docker-nginx-full) builds
+the OpenResty base image for [Nginx Proxy Manager](https://github.com/NekoSuneProjectsForks/nginx-proxy-manager).
 
-This is a base image for use in other images. See Dockerfile for build steps.
-
-The following images are built:
-
-**latest**
-- OpenResty
-- Lua
-
-**certbot**
-- Certbot
-- Python3 and pip
-
-**acmesh** _(used in Nginx Proxy Manager v3)_
-- Acme.sh
-
-**certbot-node** _(used in Nginx Proxy Manager v2)_
-- Certbot
-- Python3 and pip
-- Nodejs
-
-**acmesh-golang** _(development for Nginx Proxy Manager v3)_
-- Acme.sh
-- Golang
-
-The following architectures are supported for all images:
-
-- amd64
-- arm64
-
-### Usage:
-
-```
-FROM nginxproxymanager/nginx-full:latest
-
-...
+```dockerfile
+FROM ghcr.io/nekosuneprojectsforks/nginx-full:certbot-node
 ```
 
-#### Acme.sh Example
+The [GHCR package](https://github.com/orgs/NekoSuneProjectsForks/packages/container/package/nginx-full)
+has three targets for Linux amd64 and arm64.
 
-```
-docker run \
-  -v /path/to/local/acme-data:/data/.acme.sh \
-  nginxproxymanager/nginx-full:acmesh \
-  acme.sh -h
-```
+| Tag | Contents |
+| --- | --- |
+| `latest` | OpenResty patched to nginx 1.31.10, Lua, LuaRocks and the modules below |
+| `certbot` | Base plus Python, pip, Certbot and the Cloudflare DNS plugin |
+| `certbot-node` | Certbot image plus Node.js and Yarn for NPM |
+
+### Modules
+
+NPM includes `/etc/nginx/modules/*.conf` at main scope. Each shared object
+has its own loader for Brotli filter and static compression, RTMP, dav-ext,
+ModSecurity v3, or HTTP and stream GeoIP2. To disable one, remove its
+`.conf` and any configuration that uses its directives.
+
+The image includes the OWASP Core Rule Set, CrowdSec Lua bouncer, lua-cjson,
+lua-resty-http and lua-resty-openidc. Enable protection in NPM as needed.
 
 ### GeoIP2
 
@@ -64,9 +35,19 @@ inside the container. The database is not bundled. Reference that path in a
 
 ### Building locally
 
-```
-./scripts/bake.sh --load
+Run from the repository root. Use `linux/arm64` on an ARM64 host.
+The [Bake file](docker/docker-bake.hcl) defines version defaults and also
+provides the optional `acmesh` and `acmesh-golang` targets.
 
-# to save time, only build for your architecture:
-./scripts/bake.sh --load --set '*.platform=linux/amd64'
+```bash
+docker buildx bake -f docker/docker-bake.hcl --load --set '*.platform=linux/amd64' certbot-node
+scripts/ci/test.sh ghcr.io/nekosuneprojectsforks/nginx-full:certbot-node
 ```
+
+### Publishing
+
+Pull requests and manual runs build and test without pushing. Pushes to
+`master` and weekly rebuilds publish only after both architectures pass.
+Set `NPM_DISPATCH_TOKEN` with access to dispatch events to the NPM repository
+to send `base-image-updated` after publishing. Without the secret, CI skips
+the notification.
