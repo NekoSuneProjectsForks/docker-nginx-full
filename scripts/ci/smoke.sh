@@ -48,6 +48,52 @@ http {
 CONF
 nginx -t -c /tmp/smoke.conf
 
+# Exercise the request phases: a rewrite-phase return would skip the limiters.
+echo ok >/tmp/ready.txt
+cat >/tmp/protection.conf <<'CONF'
+user root;
+include /etc/nginx/modules/*.conf;
+events {}
+http {
+	limit_req_zone $binary_remote_addr zone=smoke_requests:1m rate=1r/m;
+	limit_conn_zone $binary_remote_addr zone=smoke_connections:1m;
+	init_by_lua_block {
+		require("resty.limit.req")
+		require("resty.limit.conn")
+		require("resty.lrucache")
+		require("resty.string")
+		require("resty.http")
+	}
+	server {
+		listen 127.0.0.1:8080;
+		server_name localhost;
+		root /tmp;
+		location = /ready.txt {
+			limit_conn smoke_connections 2;
+			limit_req zone=smoke_requests;
+			limit_req_status 429;
+		}
+		location = /policy {
+			modsecurity on;
+			modsecurity_rules_file /etc/nginx/modsec/main.conf;
+			modsecurity_rules 'SecRule REQUEST_HEADERS:X-Smoke "@streq deny" "id:10001,phase:1,deny,status:403,nolog"';
+			alias /tmp/ready.txt;
+		}
+	}
+}
+CONF
+nginx -c /tmp/protection.conf -g 'daemon off;' &
+pid=$!
+trap 'kill -QUIT "$pid" 2>/dev/null || true' EXIT
+url=http://localhost:8080
+curl -4fsS --retry 4 --retry-connrefused --retry-delay 1 "$url/ready.txt" | grep -qx ok
+test "$(curl -4sS -o /dev/null -w '%{http_code}' "$url/ready.txt")" = 429
+curl -4fsS "$url/policy" | grep -qx ok
+test "$(curl -4sS -H 'X-Smoke: deny' -o /dev/null -w '%{http_code}' "$url/policy")" = 403
+kill -QUIT "$pid"
+wait "$pid"
+trap - EXIT
+
 # Start a minimal NPM-style config with each optional loader absent in turn.
 cat >/tmp/optional.conf <<'CONF'
 user root;

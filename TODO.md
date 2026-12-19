@@ -37,14 +37,14 @@ The NPM Dockerfile already has `ARG BASE_IMAGE=nginxproxymanager/nginx-full:cert
 
 - [ ] In the NPM fork's `.github/workflows/docker-build.yml`, pass `BASE_IMAGE=ghcr.io/nekosuneprojectsforks/nginx-full:certbot-node`
 - [x] Send `base-image-updated` after publication when `NPM_DISPATCH_TOKEN` is configured
-- [ ] Confirm the NPM workflow handles `base-image-updated`
+- [x] Confirm the NPM workflow handles `base-image-updated`
 - [x] Update the image inventory, labels and README for the fork
 
 ## 3. RTMP module (for RTMP forwarding in NPM)
 
 - [x] Add `nginx-rtmp-module` (or the maintained fork `sergey-dryabzhinsky/nginx-rtmp-module`) in `build-openresty.sh` with `--add-dynamic-module`, pinned to a tag or commit
 - [x] Ship its `load_module` line in `/etc/nginx/modules/` so NPM's `include /etc/nginx/modules/*.conf` picks it up
-- [ ] Check it compiles with OpenResty 1.31 on both amd64 and arm64
+- [x] Check it compiles with OpenResty 1.31 on both amd64 and arm64
 - [ ] Optional: `ffmpeg` in the final image for HLS transcoding / recordings (big; maybe a separate `certbot-node-rtmp` tag)
 - [ ] Test in `test/`: push a short stream with ffmpeg to `rtmp://127.0.0.1/live/test` and check it arrives
 - [ ] Add `stat.xsl` for the RTMP stats page
@@ -81,6 +81,7 @@ NPM installs DNS plugins with pip at runtime the first time you pick a provider.
 What the NPM fork's "DDoS and exploit protection" section needs from this image.
 
 - [ ] Check what's already there: `limit_req`/`limit_conn` (core nginx), `lua-resty-limit-traffic` and `lua-resty-lrucache` (bundled with OpenResty), GeoIP2 (dynamic module). Confirm each loads in the final image
+- [x] Run live rate-limit (429) and ModSecurity policy (403) checks with CRS loaded, plus Lua limiter imports in both architecture jobs
 - [x] **ModSecurity v3** (`libmodsecurity3` + `ModSecurity-nginx` connector) as a dynamic module. Update upstream PR #3 to the current `build-openresty.sh`
 - [x] **OWASP Core Rule Set** baked in at a pinned version under `/etc/nginx/modsec/crs`, with a weekly rebuild to pick up new rule releases
 - [x] **CrowdSec nginx (Lua) bouncer**: update upstream PR #8 and fix the install script not running (issue #26). Bouncer is off unless an API key is set
