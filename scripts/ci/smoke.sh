@@ -12,14 +12,24 @@ for module in ngx_brotli nginx-rtmp-module nginx-dav-ext-module ModSecurity-ngin
 done
 
 mkdir -p /var/log/nginx /var/cache/nginx
+modules=/usr/lib/nginx/modules
+loaders=/etc/nginx/modules
+for name in \
+	ngx_http_brotli_filter_module \
+	ngx_http_brotli_static_module \
+	ngx_http_dav_ext_module \
+	ngx_http_geoip2_module \
+	ngx_http_modsecurity_module \
+	ngx_rtmp_module; do
+	test -s "$modules/$name.so"
+done
+for module in "$modules"/*.so; do
+	grep -Fxq "load_module $module;" "$loaders/$(basename "$module" .so).conf"
+done
+
 cat >/tmp/smoke.conf <<'CONF'
 user root;
-load_module /usr/lib/nginx/modules/ngx_http_brotli_filter_module.so;
-load_module /usr/lib/nginx/modules/ngx_http_brotli_static_module.so;
-load_module /usr/lib/nginx/modules/ngx_http_dav_ext_module.so;
-load_module /usr/lib/nginx/modules/ngx_http_geoip2_module.so;
-load_module /usr/lib/nginx/modules/ngx_http_modsecurity_module.so;
-load_module /usr/lib/nginx/modules/ngx_rtmp_module.so;
+include /etc/nginx/modules/*.conf;
 events {}
 rtmp { server { listen 1935; application live { live on; } } }
 http {
@@ -35,6 +45,24 @@ http {
 }
 CONF
 nginx -t -c /tmp/smoke.conf
+
+# Start a minimal NPM-style config with each optional loader absent in turn.
+cat >/tmp/optional.conf <<'CONF'
+user root;
+include /etc/nginx/modules/*.conf;
+events {}
+http { server { listen 127.0.0.1:8080; return 204; } }
+stream {}
+CONF
+for loader in "$loaders"/*.conf; do
+	mv "$loader" /tmp/disabled.conf
+	nginx -c /tmp/optional.conf -g 'daemon off;' &
+	pid=$!
+	curl -fsS --retry 4 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/
+	kill -QUIT "$pid"
+	wait "$pid"
+	mv /tmp/disabled.conf "$loader"
+done
 
 plugins=$(certbot plugins)
 echo "$plugins"

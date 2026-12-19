@@ -41,7 +41,7 @@ The NPM Dockerfile already has `ARG BASE_IMAGE=nginxproxymanager/nginx-full:cert
 ## 3. RTMP module (for RTMP forwarding in NPM)
 
 - [x] Add `nginx-rtmp-module` (or the maintained fork `sergey-dryabzhinsky/nginx-rtmp-module`) in `build-openresty.sh` with `--add-dynamic-module`, pinned to a tag or commit
-- [ ] Ship its `load_module` line in `/etc/nginx/modules/` so NPM's `include /etc/nginx/modules/*.conf` picks it up
+- [x] Ship its `load_module` line in `/etc/nginx/modules/` so NPM's `include /etc/nginx/modules/*.conf` picks it up
 - [ ] Check it compiles with OpenResty 1.31 on both amd64 and arm64
 - [ ] Optional: `ffmpeg` in the final image for HLS transcoding / recordings (big; maybe a separate `certbot-node-rtmp` tag)
 - [ ] Test in `test/`: push a short stream with ffmpeg to `rtmp://127.0.0.1/live/test` and check it arrives
@@ -85,7 +85,7 @@ What the NPM fork's "DDoS and exploit protection" section needs from this image.
 - [ ] Lua libraries for the challenge page and ban lists: `lua-resty-http`, `lua-resty-cookie`, `lua-resty-string` (HMAC for signed cookies), `lua-resty-jwt`
 - [ ] Optional `testcookie-nginx-module` as a lightweight non-Lua bot filter (only if the Lua challenge is too heavy)
 - [ ] Test in `test/`: hit a `limit_req` location fast and check for `429`; send a CRS test payload and check for `403`; check the Lua challenge returns a cookie
-- [ ] Keep the extra modules dynamic so the image still runs without them loaded
+- [x] Keep the extra modules dynamic so the image still runs without them loaded
 - [ ] Watch image size; ModSecurity + CRS add a lot. Maybe a separate `certbot-node-waf` tag
 
 ### Hardening the image itself

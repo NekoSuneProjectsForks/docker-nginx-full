@@ -10,6 +10,13 @@ echo -e "${BLUE}❯ ${CYAN}Installing OpenResty ${YELLOW}${OPENRESTY_VERSION}...
 
 cd "/tmp/openresty/openresty-${OPENRESTY_VERSION}"
 make install
+
+# NPM includes this directory at main scope. Each loader can be disabled independently.
+mkdir -p /etc/nginx/modules
+for module in /usr/lib/nginx/modules/*.so; do
+	[ -f "$module" ]
+	printf 'load_module %s;\n' "$module" > "/etc/nginx/modules/$(basename "$module" .so).conf"
+done
 rm -rf /tmp/openresty
 
 echo -e "${BLUE}❯ ${GREEN}OpenResty install completed${RESET}"
