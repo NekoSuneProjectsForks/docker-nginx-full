@@ -1,5 +1,5 @@
 variable "DOCKER_IMAGE" {
-	default = "nginxproxymanager/nginx-full"
+	default = "ghcr.io/nekosuneprojectsforks/nginx-full"
 }
 variable "BASE_TAG" {
 	default = "latest"

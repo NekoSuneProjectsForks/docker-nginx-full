@@ -1,9 +1,9 @@
 FROM certbot AS final
 
 ARG TARGETPLATFORM
-ARG NODE_MAJOR=26
+ARG NODE_MAJOR
 
-LABEL maintainer="Jamie Curnow <jc@jc21.com>"
+LABEL maintainer="NekoSuneProjectsForks"
 
 RUN echo "Certbot + Node, ${TARGETPLATFORM:-linux/amd64}" >> /built-for-arch
 
@@ -24,4 +24,4 @@ COPY ./docker/files/test.js /tmp/test.js
 RUN node /tmp/test.js \
 	&& rm -f /tmp/test.js
 
-LABEL org.label-schema.cmd="docker run --rm -ti nginxproxymanager/nginx-full:certbot-node"
+LABEL org.label-schema.cmd="docker run --rm -ti ghcr.io/nekosuneprojectsforks/nginx-full:certbot-node"

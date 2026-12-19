@@ -32,9 +32,17 @@ ENV PATH="/opt/certbot/bin:$PATH"
 
 RUN curl -L 'https://bootstrap.pypa.io/get-pip.py' | python3
 
-RUN pip install --no-cache-dir --upgrade 'pyopenssl' \
-	&& pip install --no-cache-dir 'cffi' 'certbot' 'cryptography' \
-	&& pip install 'tldextract' 'zope' 'pip-system-certs'
+COPY ./docker/certbot-constraints.txt /tmp/certbot-constraints.txt
+RUN pip install --no-cache-dir -c /tmp/certbot-constraints.txt 'pyopenssl' \
+	&& pip install --no-cache-dir -c /tmp/certbot-constraints.txt 'cffi' 'certbot' 'cryptography' \
+	&& pip install --no-cache-dir -c /tmp/certbot-constraints.txt 'tldextract' 'zope' 'pip-system-certs'
+
+# Pre-install the Cloudflare DNS plugin at exactly certbot's version (the version NPM asks for),
+# so Cloudflare certificates and renewals don't depend on a pip download at runtime
+RUN CERTBOT_VERSION="$(pip show certbot | awk '/^Version:/ {print $2}')" \
+	&& test -n "$CERTBOT_VERSION" \
+	&& pip install --no-cache-dir "certbot-dns-cloudflare==${CERTBOT_VERSION}" "acme==${CERTBOT_VERSION}" \
+	&& pip show certbot-dns-cloudflare >/dev/null
 
 #############
 # Final Image
@@ -43,7 +51,7 @@ FROM base
 
 ARG TARGETPLATFORM
 
-LABEL maintainer="Jamie Curnow <jc@jc21.com>"
+LABEL maintainer="NekoSuneProjectsForks"
 
 RUN echo "Certbot, ${TARGETPLATFORM:-linux/amd64}" >> /built-for-arch
 
@@ -67,4 +75,4 @@ RUN python3 -m venv /opt/certbot/ \
 	&& sed -i 's/include-system-site-packages = false/include-system-site-packages = true/g' -i /opt/certbot/pyvenv.cfg \
 	&& ln -s /opt/certbot/bin/certbot /usr/bin/certbot
 
-LABEL org.label-schema.cmd="docker run --rm -ti nginxproxymanager/nginx-full:certbot"
+LABEL org.label-schema.cmd="docker run --rm -ti ghcr.io/nekosuneprojectsforks/nginx-full:certbot"

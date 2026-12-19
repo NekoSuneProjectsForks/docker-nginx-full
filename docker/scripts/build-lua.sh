@@ -25,6 +25,7 @@ echo -e "${BLUE}❯ ${CYAN}Building Lua ${YELLOW}${LUA_VERSION}...${RESET}"
 
 cd /tmp
 download "https://www.lua.org/ftp/lua-${LUA_VERSION}.tar.gz"
+echo "2640fc56a795f29d28ef15e13c34a47e223960b0240e8cb0a82d9b0738695333  lua-${LUA_VERSION}.tar.gz" | sha256sum -c -
 tar -xzf "lua-${LUA_VERSION}.tar.gz"
 mv "/tmp/lua-${LUA_VERSION}" /tmp/lua
 cd /tmp/lua
@@ -40,6 +41,7 @@ echo -e "${BLUE}❯ ${CYAN}Building Luarocks ${YELLOW}${LUAROCKS_VERSION}...${RE
 
 cd /tmp
 download "https://luarocks.github.io/luarocks/releases/luarocks-${LUAROCKS_VERSION}.tar.gz"
+echo "245bf6ec560c042cb8948e3d661189292587c5949104677f1eecddc54dbe7e37  luarocks-${LUAROCKS_VERSION}.tar.gz" | sha256sum -c -
 tar -xzf "luarocks-${LUAROCKS_VERSION}.tar.gz"
 mv "/tmp/luarocks-${LUAROCKS_VERSION}" /tmp/luarocks
 cd /tmp/luarocks

@@ -1,7 +1,7 @@
 FROM base
 ARG TARGETPLATFORM
 
-LABEL maintainer="Jamie Curnow <jc@jc21.com>"
+LABEL maintainer="NekoSuneProjectsForks"
 
 RUN echo "Acme.sh, ${TARGETPLATFORM:-linux/amd64}" >> /built-for-arch
 
@@ -25,4 +25,4 @@ COPY ./docker/files/acme.sh-wrapper /bin/acme.sh
 # Test that the wrapper script is working
 RUN /bin/acme.sh -h
 
-LABEL org.label-schema.cmd="docker run --rm -ti nginxproxymanager/nginx-full:acmesh"
+LABEL org.label-schema.cmd="docker run --rm -ti ghcr.io/nekosuneprojectsforks/nginx-full:acmesh"

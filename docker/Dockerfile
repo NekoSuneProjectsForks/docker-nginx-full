@@ -25,6 +25,10 @@ RUN apt-get update \
 	zlib1g-dev \
 	git \
 	libmaxminddb-dev \
+	libmodsecurity-dev \
+	libxml2-dev \
+	libxslt1-dev \
+	libbrotli-dev \
 	dos2unix
 
 # Lua build
@@ -32,6 +36,7 @@ COPY ./docker/scripts/build-lua.sh /tmp/build-lua.sh
 RUN /tmp/build-lua.sh
 
 # Nginx build
+COPY ./docker/patches /tmp/openresty-patches
 COPY ./docker/scripts/build-openresty.sh /tmp/build-openresty.sh
 RUN /tmp/build-openresty.sh
 
@@ -40,7 +45,7 @@ RUN /tmp/build-openresty.sh
 #############
 
 FROM debian:trixie-slim AS final
-LABEL maintainer="Jamie Curnow <jc@jc21.com>"
+LABEL maintainer="NekoSuneProjectsForks"
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
@@ -67,6 +72,8 @@ RUN apt-get update \
 	wget \
 	xz-utils \
 	libmaxminddb-dev \
+	libmodsecurity3t64 \
+	libbrotli1 \
 	moreutils \
 	&& apt-get clean \
 	&& rm -rf /var/lib/apt/lists/* \
@@ -98,10 +105,14 @@ RUN apt-get update \
 	&& rm -rf /var/lib/apt/lists/* \
 	&& rm -rf /var/cache/* /var/log/* /tmp/* /var/lib/dpkg/status-old
 
-LABEL org.label-schema.schema-version="1.0" \
+# ModSecurity base settings + the file NPM includes (the rule set itself is installed above)
+COPY ./docker/files/modsec/modsecurity.conf ./docker/files/modsec/main.conf ./docker/files/modsec/main-detect.conf /etc/nginx/modsec/
+
+LABEL org.opencontainers.image.source="https://github.com/NekoSuneProjectsForks/docker-nginx-full" \
+	org.label-schema.schema-version="1.0" \
 	org.label-schema.license="MIT" \
 	org.label-schema.name="nginx-full" \
 	org.label-schema.description="A base image for use by Nginx Proxy Manager" \
-	org.label-schema.url="https://github.com/nginxproxymanager/docker-nginx-full" \
-	org.label-schema.vcs-url="https://github.com/nginxproxymanager/docker-nginx-full.git" \
-	org.label-schema.cmd="docker run --rm -ti nginxproxymanager/nginx-full:latest"
+	org.label-schema.url="https://github.com/NekoSuneProjectsForks/docker-nginx-full" \
+	org.label-schema.vcs-url="https://github.com/NekoSuneProjectsForks/docker-nginx-full.git" \
+	org.label-schema.cmd="docker run --rm -ti ghcr.io/nekosuneprojectsforks/nginx-full:latest"

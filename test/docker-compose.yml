@@ -1,7 +1,7 @@
 ---
 services:
   nginx:
-    image: "nginxproxymanager/nginx-full:$IMAGE_TAG"
+    image: "$IMAGE"
     environment:
       TZ: "Australia/Brisbane"
     volumes:

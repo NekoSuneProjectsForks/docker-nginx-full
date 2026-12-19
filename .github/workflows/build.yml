@@ -1,0 +1,158 @@
+name: Build base images
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  schedule:
+    # Weekly rebuild for Debian security updates
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: base-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  security-events: write
+
+env:
+  # Read by docker/docker-bake.hcl
+  DOCKER_IMAGE: ghcr.io/nekosuneprojectsforks/nginx-full
+
+# Actions are pinned to commit SHAs (tags can be moved); the comment says which release.
+jobs:
+  # Each architecture builds natively: OpenResty and Lua compile from source, which is very
+  # slow and crash-prone under QEMU
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      # Bake supplies all version arguments from docker/docker-bake.hcl.
+      - name: Build local images
+        uses: docker/bake-action@4a9a8d494466d37134e2bfca2d3a8de8fb2681ad # v5
+        with:
+          files: docker/docker-bake.hcl
+          targets: base,certbot,certbot-node
+          load: true
+          set: |
+            *.platform=linux/${{ matrix.arch }}
+            *.cache-from=type=gha,scope=base-${{ matrix.arch }}
+            *.cache-to=type=gha,mode=max,scope=base-${{ matrix.arch }}
+            base.tags=${{ env.DOCKER_IMAGE }}:latest-${{ matrix.arch }}
+            certbot.tags=${{ env.DOCKER_IMAGE }}:certbot-${{ matrix.arch }}
+            certbot-node.tags=${{ env.DOCKER_IMAGE }}:certbot-node-${{ matrix.arch }}
+
+      - name: Trivy scan
+        if: matrix.arch == 'amd64'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.DOCKER_IMAGE }}:certbot-node-amd64
+          format: sarif
+          output: trivy-results.sarif
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '0'
+
+      - name: Upload scan results
+        if: matrix.arch == 'amd64' && always() && hashFiles('trivy-results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3
+        with:
+          sarif_file: trivy-results.sarif
+          category: trivy-base-image
+
+      - name: Save images for testing and publication
+        run: |
+          docker save -o images.tar "$DOCKER_IMAGE:latest-${{ matrix.arch }}" \
+            "$DOCKER_IMAGE:certbot-${{ matrix.arch }}" "$DOCKER_IMAGE:certbot-node-${{ matrix.arch }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: images-${{ matrix.arch }}
+          path: images.tar
+          retention-days: 1
+          compression-level: 1
+          overwrite: true
+
+  smoke:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: images-${{ matrix.arch }}
+      - name: Test certbot-node
+        run: |
+          docker load -i images.tar
+          image="$DOCKER_IMAGE:certbot-node-${{ matrix.arch }}"
+          docker run --rm --pull=never -i -v "$PWD/docker/certbot-constraints.txt:/constraints:ro" \
+            --entrypoint bash "$image" -s < scripts/ci/smoke.sh
+          scripts/ci/test.sh "$image"
+
+  publish:
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'schedule')
+    permissions:
+      packages: write
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: images-*
+      - name: Push tested images
+        run: |
+          for arch in amd64 arm64; do
+            docker load -i "images-$arch/images.tar"
+            for tag in latest certbot certbot-node; do
+              docker push "$DOCKER_IMAGE:$tag-$arch"
+            done
+          done
+
+      - name: Create multi-arch tags
+        run: |
+          for tag in latest certbot certbot-node; do
+            docker buildx imagetools create -t "${DOCKER_IMAGE}:${tag}" \
+              "${DOCKER_IMAGE}:${tag}-amd64" "${DOCKER_IMAGE}:${tag}-arm64"
+          done
+          docker buildx imagetools inspect "${DOCKER_IMAGE}:certbot-node"
+
+      - name: Notify Nginx Proxy Manager
+        env:
+          GH_TOKEN: ${{ secrets.NPM_DISPATCH_TOKEN }}
+        run: |
+          if [[ -n "$GH_TOKEN" ]]; then
+            gh api --method POST repos/NekoSuneProjectsForks/nginx-proxy-manager/dispatches \
+              -f event_type=base-image-updated
+          fi

@@ -1,0 +1,10 @@
+# Pinned versions for the certbot stack in the certbot images.
+# Unpinned installs pulled new releases overnight and broke certificate requests and
+# renewals (e.g. pyOpenSSL removing X509Extension, upstream issue #24 / NPM #5606, #5719).
+# To update: bump these together, rebuild, and check `certbot plugins` and a staging cert.
+certbot==5.10.0
+acme==5.10.0
+josepy==2.3.0
+cryptography==51.0.1
+pyOpenSSL==26.5.1
+cffi==2.1.1
